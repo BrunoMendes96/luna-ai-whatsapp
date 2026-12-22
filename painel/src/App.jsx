@@ -416,7 +416,7 @@ function App() {
       body: JSON.stringify({ phone })
     });
 
-    addToast("Follow-up enviado");
+    addToast("Lembrete enviado");
     await loadConversations({ silent: true });
   }
 
@@ -703,7 +703,7 @@ function App() {
         </div>
 
         <nav className="flex gap-2 mb-5" aria-label="Secções">
-          {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Clientes"]] : [])].map(([id, label]) => (
+          {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Empresas"]] : [])].map(([id, label]) => (
             <button
               key={id}
               onClick={() => setView(id)}
@@ -986,7 +986,7 @@ function Column({
                           }}
                           className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg py-2 text-xs"
                         >
-                          Follow-up
+                          Lembrar
                         </button>
 
                         <button
@@ -1226,7 +1226,7 @@ async function handleFileUpload(event, phone) {
             onClick={() => followUp(conversation.phone)}
             className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-xl py-2 text-xs"
           >
-            Follow-up
+            Lembrar cliente
           </button>
 
           <button

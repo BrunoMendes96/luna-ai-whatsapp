@@ -5,6 +5,12 @@ const card = "bg-[#0b1023] border border-zinc-800 rounded-2xl p-4";
 const field = "bg-[#050816] border border-white/10 rounded-xl p-2.5 text-sm w-full";
 const primary = "bg-purple-500 text-white font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
 
+const DURACOES = [30, 60, 90, 120, 180, 240, 300, 360, 480];
+const tempo = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
+const euros = (v) => Number(v).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
+const comVirgula = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ","));
+const PRECO = "\\d+([.,]\\d{1,2})?";
+
 const today = () => new Date().toLocaleDateString("sv-SE");
 
 export function formatSlot(value = "") {
@@ -52,7 +58,7 @@ export function Agenda({ api, baseUrl, appointments }) {
           <li key={slot.hora} className={`flex gap-4 rounded-xl border p-3 text-sm ${slot.livre ? "border-white/10" : "border-purple-500 bg-purple-500/10"}`}>
             <strong className="w-12">{slot.hora}</strong>
             <span className={slot.livre ? "text-zinc-500" : ""}>
-              {slot.livre ? "Livre" : `${slot.marcacao.customer_name}: ${slot.marcacao.service}`}
+              {slot.livre ? "Livre" : `${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
             </span>
           </li>
         ))}
@@ -67,7 +73,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (data) setForm(data);
+    if (data) setForm({ ...data, precos: data.precos.map(([n, v]) => [n, comVirgula(v)]) });
   }, [data]);
 
   if (error) return <p role="alert" className="text-red-300 text-sm">{error}</p>;
@@ -96,7 +102,8 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         {form.precos.map(([nome, valor], i) => (
           <div key={i} className="flex gap-2 mb-2">
             <input aria-label="Serviço" className={field} value={nome} onChange={(e) => preco(i, 0, e.target.value)} required />
-            <input aria-label="Preço em euros" type="number" min="0" step="0.5" className={`${field} !w-24`} value={valor} onChange={(e) => preco(i, 1, e.target.value)} required />
+            <input aria-label="Preço em euros" inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={`${field} !w-24 text-right`} value={valor} onChange={(e) => preco(i, 1, e.target.value)} required />
+            <span className="self-center text-zinc-400 text-sm">€</span>
             <button type="button" className="text-zinc-400 text-sm px-2" onClick={() => setForm({ ...form, precos: form.precos.filter((_, x) => x !== i) })}>
               Remover
             </button>
@@ -235,7 +242,8 @@ export function Clientes({ api, baseUrl }) {
   return (
     <div className="grid gap-4 xl:grid-cols-2 items-start">
       <form onSubmit={create} className={`${card} space-y-3`}>
-        <h2 className="font-bold">Novo cliente</h2>
+        <h2 className="font-bold">Nova empresa cliente</h2>
+        <p className="text-sm text-zinc-400">Para quem te contrata (por exemplo, um estúdio de unhas). Cada empresa tem o seu painel e não vê os teus dados.</p>
         {input("nome", "Nome da empresa")}
         {input("ramo", "O que faz (ex.: barbearia)")}
         {input("email", "Email para entrar", "email")}
@@ -246,9 +254,9 @@ export function Clientes({ api, baseUrl }) {
       </form>
 
       <section className={card}>
-        <h2 className="font-bold mb-3">Os teus clientes</h2>
+        <h2 className="font-bold mb-3">Empresas que usam o teu sistema</h2>
         {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
-        {data?.length === 0 && <p className="text-zinc-400 text-sm">Ainda não criaste nenhum.</p>}
+        {data?.length === 0 && <p className="text-zinc-400 text-sm">Ainda não criaste nenhuma.</p>}
         <ul className="space-y-3">
           {data?.map((c) => (
             <li key={c.id} className="border border-white/10 rounded-xl p-3 text-sm">
@@ -272,11 +280,13 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const agenda = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
   const [hora, setHora] = useState("");
   const [servico, setServico] = useState("");
+  const [duracao, setDuracao] = useState("");
   const [price, setPrice] = useState("");
   const [error, setError] = useState("");
 
   const precos = settings.data?.precos || [];
-  const livres = agenda.data?.filter((s) => s.livre) || [];
+  const demora = Number(duracao) || settings.data?.horario.duracao || 60;
+  const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
   async function confirm(e) {
     e.preventDefault();
@@ -288,6 +298,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         phone: conversation.phone,
         service: servico,
         appointment_date: `${date} ${hora}`,
+        duration: demora,
         price
       })
     });
@@ -303,17 +314,25 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         <select aria-label="Serviço" className={field} value={servico} required autoFocus
           onChange={(e) => {
             setServico(e.target.value);
-            setPrice(precos.find(([n]) => n === e.target.value)?.[1] ?? "");
+            const v = precos.find(([n]) => n === e.target.value)?.[1];
+            setPrice(v === undefined ? "" : comVirgula(v));
           }}>
           <option value="">Escolhe o serviço</option>
-          {precos.map(([n, v]) => <option key={n} value={n}>{n} ({v} €)</option>)}
+          {precos.map(([n, v]) => <option key={n} value={n}>{n} ({euros(v)})</option>)}
         </select>
         <input aria-label="Dia" type="date" min={today()} className={field} value={date} onChange={(e) => { setDate(e.target.value); setHora(""); }} required />
-        <select aria-label="Hora" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required>
-          <option value="">{livres.length ? "Escolhe a hora livre" : "Sem horas livres neste dia"}</option>
-          {livres.map((s) => <option key={s.hora}>{s.hora}</option>)}
-        </select>
-        <input aria-label="Valor em euros" type="number" min="0" step="0.5" placeholder="Valor em euros" className={field} value={price} onChange={(e) => setPrice(e.target.value)} required />
+        <label className="text-sm text-zinc-400 block">Começa às
+          <input type="time" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required />
+        </label>
+        {ocupadas.length > 0 && <p className="text-xs text-zinc-500">Já ocupado neste dia: {ocupadas.join(", ")}</p>}
+        <label className="text-sm text-zinc-400 block">Quanto tempo demora
+          <select className={field} value={demora} onChange={(e) => setDuracao(e.target.value)}>
+            {[...new Set([...DURACOES, demora])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}
+          </select>
+        </label>
+        <label className="text-sm text-zinc-400 block">Valor (€)
+          <input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={price} onChange={(e) => setPrice(e.target.value)} required />
+        </label>
         {(error || settings.error || agenda.error) && <p role="alert" className="text-red-300 text-sm">{error || settings.error || agenda.error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="text-zinc-400 text-sm px-3" onClick={onClose}>Cancelar</button>

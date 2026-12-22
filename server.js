@@ -12,7 +12,7 @@ import OpenAI from "openai";
 import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
-import { businesses, businessFor, replyPrompt, polir, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen } from "./businesses.js";
+import { businesses, businessFor, replyPrompt, polir, problemaNaMarcacao, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen } from "./businesses.js";
 import { understandMedia } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
@@ -1432,12 +1432,10 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
       });
     }
 
-    const wanted = normalizeWhen(appointment_date);
-    if (existing?.some((a) => normalizeWhen(a.appointment_date, a.created_at) === wanted)) {
-            return res.status(400).json({
-        error: "Essa hora já está ocupada. Escolhe outra."
-      });
-    }
+    const business = await getBusiness();
+    const duration = Number(req.body.duration) || business.horario.duracao;
+    const problema = problemaNaMarcacao(business, appointment_date, duration, existing || []);
+    if (problema) return res.status(400).json({ error: problema });
 
     const { error } = await supabase
       .from("appointments")
@@ -1447,7 +1445,8 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
         phone,
         service,
         appointment_date,
-        price: Number(price || 0),
+        price: Number(String(price || 0).replace(",", ".")) || 0,
+        duration,
         confirmed: true
       });
 

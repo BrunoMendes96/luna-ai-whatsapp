@@ -44,7 +44,7 @@ export const polir = (texto) => texto.replace(/\bprefiras\b(?=[^.!?]*\?)/gi, "pr
 
 export function replyPrompt(b, history, vagas = [], hoje = new Date()) {
   const precos = b.precos.length
-    ? b.precos.map(([nome, valor]) => `- ${nome}: ${valor} €`).join("\n")
+    ? b.precos.map(([nome, valor]) => `- ${nome}: ${Number.isInteger(valor) ? valor : valor.toFixed(2).replace(".", ",")} €`).join("\n")
     : "- sob avaliação (não indiques valores)";
 
   const fechado = [...Array(30).keys()]
@@ -92,6 +92,26 @@ const doisDigitos = (n) => String(n).padStart(2, "0");
 // O que o admin guardou no painel sobrepõe-se aos valores de origem.
 export const mergeSettings = (id, saved) => ({ horario: HORARIO, morada: "", ...businessFor(id), ...saved });
 
+const cruza = (a, durA, b, durB) => a < b + durB && b < a + durA;
+
+// Diz porque é que uma marcação não cabe na agenda; "" quando cabe.
+export function problemaNaMarcacao(business, quando, duracao, appointments) {
+  const [date, hora = ""] = String(quando).split(" ");
+  const { dias, abre, fecha } = business.horario;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !HORA.test(hora)) return "Escolhe o dia e a hora";
+  if (!(duracao >= 15 && duracao <= 720)) return "A duração tem de ficar entre 15 minutos e 12 horas";
+  if (!dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay()) || isHoliday(date) || business.fechados?.includes(date)) return "Nesse dia estás fechado";
+
+  const inicio = minutos(hora);
+  if (inicio < minutos(abre) || inicio + duracao > minutos(fecha)) return `Fica fora do horário (${abre} às ${fecha})`;
+
+  const ocupada = appointments.some((a) => {
+    const outra = a.confirmed && normalizeWhen(a.appointment_date, a.created_at);
+    return outra && outra.startsWith(date) && cruza(inicio, duracao, minutos(outra.slice(11)), a.duration || business.horario.duracao);
+  });
+  return ocupada ? "Já há uma marcação nesse período. Escolhe outra hora." : "";
+}
+
 export function slotsFor(business, date, appointments) {
   const { dias, abre, fecha, duracao } = business.horario;
   if (!dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) return [];
@@ -105,7 +125,7 @@ export function slotsFor(business, date, appointments) {
   const slots = [];
   for (let m = minutos(abre); m + duracao <= minutos(fecha); m += duracao) {
     const hora = `${doisDigitos(Math.floor(m / 60))}:${doisDigitos(m % 60)}`;
-    const marcacao = marcadas.find((x) => Math.abs(minutos(x.quando.slice(11)) - m) < duracao)?.a;
+    const marcacao = marcadas.find((x) => cruza(m, duracao, minutos(x.quando.slice(11)), x.a.duration || duracao))?.a;
     slots.push({ hora, livre: !marcacao, marcacao });
   }
   return slots;
@@ -151,7 +171,7 @@ export function cleanSettings(body = {}) {
     horario: { dias, abre: horario.abre, fecha: horario.fecha, duracao },
     precos: precos.map(([nome, valor]) => {
       const n = String(nome || "").trim().slice(0, 80);
-      const v = Number(valor);
+      const v = Number(String(valor).replace(",", "."));
       if (!n || !(v >= 0 && v <= 10000)) throw new Error("Cada serviço precisa de nome e preço");
       return [n, v];
     })

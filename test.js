@@ -2,7 +2,7 @@ import assert from "assert";
 import crypto from "crypto";
 import { detectAppointment } from "./appointment.js";
 import * as auth from "./auth.js";
-import { mergeSettings, slotsFor, cleanSettings, isHoliday, normalizeWhen, polir } from "./businesses.js";
+import { mergeSettings, slotsFor, cleanSettings, isHoliday, normalizeWhen, polir, problemaNaMarcacao } from "./businesses.js";
 
 assert.equal(detectAppointment("Quero piercing dia 5 às 15h").service, "Piercing");
 assert.ok(detectAppointment("pode marcar 25/05 as 15"));
@@ -53,5 +53,12 @@ const limpo = cleanSettings({ nome: " Barbearia ", horario: { dias: [1], abre: "
 assert.equal(limpo.nome, "Barbearia");
 assert.equal("ramo" in limpo, false);
 assert.equal("phoneNumberId" in limpo, false);
+const dia = mergeSettings("default_company", { horario: { dias: [2], abre: "10:00", fecha: "19:00", duracao: 60 }, precos: [["Tattoo", 15.5]] });
+const longa = [{ confirmed: true, appointment_date: "2027-01-05 10:30", duration: 180 }];
+assert.match(problemaNaMarcacao(dia, "2027-01-05 13:00", 60, longa), /Já há/);
+assert.equal(problemaNaMarcacao(dia, "2027-01-05 13:30", 60, longa), "");
+assert.match(problemaNaMarcacao(dia, "2027-01-05 18:00", 120, []), /fora do horário/);
+assert.equal(slotsFor(dia, "2027-01-05", longa).filter((s) => !s.livre).length, 4);
+assert.equal(cleanSettings({ ...dia, precos: [["Tattoo", "15,50"]] }).precos[0][1], 15.5);
 
 console.log("OK");
