@@ -13,8 +13,17 @@ import cors from "cors";
 import http from "http";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
+import { detectAppointment } from "./appointment.js";
+import {
+  signSession, signMedia, verifyToken, requireAuth, requireAdmin,
+  isHash, checkPassword, hashPassword, withoutPassword, validSignature
+} from "./auth.js";
 
 dotenv.config();
+
+if (!process.env.JWT_SECRET) {
+  throw new Error("Falta JWT_SECRET no .env");
+}
 
 const app = express();
 const server = http.createServer(app);
@@ -27,7 +36,21 @@ const io = new Server(server, {
 });
 
 app.use(cors());
-app.use(express.json({ limit: "50mb" }));
+app.use(express.json({
+  limit: "50mb",
+  verify: (req, res, buffer) => {
+    req.rawBody = buffer;
+  }
+}));
+
+app.use("/api", (req, res, next) =>
+  req.path === "/login" ? next() : requireAuth(req, res, next)
+);
+
+io.use((socket, next) => {
+  socket.user = verifyToken(socket.handshake.auth?.token);
+  next(socket.user ? undefined : new Error("unauthorized"));
+});
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
@@ -46,8 +69,8 @@ const DEFAULT_COMPANY_ID = "default_company";
 io.on("connection", (socket) => {
   console.log("Painel conectado:", socket.id);
 
-  socket.on("panel_online", async (data) => {
-    const userEmail = data?.user || "";
+  socket.on("panel_online", async () => {
+    const userEmail = socket.user.email;
     activeAgents[socket.id] = userEmail;
 
     if (userEmail) {
@@ -100,46 +123,6 @@ app.get("/", (req, res) => {
   res.send("Luna AI Enterprise online");
 });
 
-function detectAppointment(text) {
-  const message = text.toLowerCase();
-
-  const wantsAppointment =
-    message.includes("agendamento") ||
-    message.includes("agendar") ||
-    message.includes("marcar") ||
-    message.includes("horário") ||
-    message.includes("horario") ||
-    message.includes("às") ||
-    message.includes("as ") ||
-    message.includes("hora");
-
-  if (!wantsAppointment) return null;
-
-  const dateMatch =
-    text.match(/\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?/) ||
-    text.match(/dia\s+\d{1,2}/i);
-
-  const hourMatch =
-    text.match(/\d{1,2}h\d{0,2}/i) ||
-    text.match(/\d{1,2}:\d{2}/) ||
-    text.match(/às\s+\d{1,2}/i) ||
-    text.match(/as\s+\d{1,2}/i) ||
-    text.match(/\d{1,2}\s*horas/i);
-
-  if (!dateMatch || !hourMatch) return null;
-
-  let service = "Serviço não informado";
-
-  if (message.includes("piercing")) service = "Piercing";
-  if (message.includes("tattoo") || message.includes("tatuagem")) service = "Tattoo";
-  if (message.includes("estética") || message.includes("estetica")) service = "Estética";
-
-  return {
-    service,
-    appointment_date: `${dateMatch[0]} ${hourMatch[0]}`
-  };
-}
-
 async function getDefaultAgent() {
   const { data } = await supabase
     .from("crm_agents")
@@ -152,7 +135,7 @@ async function getDefaultAgent() {
 
   return data || {
     name: "Admin",
-    email: "bruno.coop32@icloud.com"
+    email: (process.env.ADMIN_EMAIL || "")
   };
 }
 
@@ -335,7 +318,7 @@ async function saveMessage(phone, role, content, extra = {}) {
       assigned_to_email:
         extra.assigned_to_email ||
         assignedAgent?.email ||
-        "bruno.coop32@icloud.com",
+        (process.env.ADMIN_EMAIL || ""),
       priority: extra.priority || "Quente",
       last_activity: new Date().toISOString(),
       unread_count: role === "user" ? 1 : 0
@@ -364,11 +347,11 @@ async function getHistory(phone) {
     .eq("company_id", DEFAULT_COMPANY_ID)
     .eq("phone", phone)
     .order("created_at", {
-      ascending: true
+      ascending: false
     })
     .limit(12);
 
-  return data || [];
+  return (data || []).reverse();
 }
 
 async function generateSummary(phone) {
@@ -518,14 +501,22 @@ app.post("/api/login", async (req, res) => {
       .select("*")
       .eq("company_id", DEFAULT_COMPANY_ID)
       .eq("email", email)
-      .eq("password", password)
       .eq("active", true)
       .single();
 
-    if (error || !data) {
+    if (error || !data || !(await checkPassword(password, data.password))) {
       return res.status(401).json({
         error: "Email ou senha inválidos"
       });
+    }
+
+    if (!isHash(data.password)) {
+      const { error: hashError } = await supabase
+        .from("crm_agents")
+        .update({ password: await hashPassword(password) })
+        .eq("id", data.id);
+
+      if (hashError) console.error("ERRO HASH SENHA:", hashError.message);
     }
 
     await logAgentActivity({
@@ -539,6 +530,8 @@ app.post("/api/login", async (req, res) => {
 
     res.json({
       success: true,
+      token: signSession(data),
+      mediaToken: signMedia(data),
       user: {
         id: data.id,
         name: data.name,
@@ -609,13 +602,13 @@ app.get("/api/agents", async (req, res) => {
       return res.status(500).json({ error: error.message });
     }
 
-    res.json(data || []);
+    res.json((data || []).map(withoutPassword));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-app.post("/api/agents", async (req, res) => {
+app.post("/api/agents", requireAdmin, async (req, res) => {
   try {
     const { name, email, role = "agent" } = req.body;
 
@@ -642,15 +635,15 @@ app.post("/api/agents", async (req, res) => {
       return res.status(500).json({ error: error.message });
     }
 
-    emitRealtime("agents_updated", data);
+    emitRealtime("agents_updated", withoutPassword(data));
 
-    res.json(data);
+    res.json(withoutPassword(data));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-app.post("/api/conversations/assign", async (req, res) => {
+app.post("/api/conversations/assign", requireAdmin, async (req, res) => {
   try {
     const { phone, assigned_to, assigned_to_email } = req.body;
 
@@ -699,7 +692,7 @@ app.post("/api/conversations/assign", async (req, res) => {
   }
 });
 
-app.post("/api/conversations/auto-assign", async (req, res) => {
+app.post("/api/conversations/auto-assign", requireAdmin, async (req, res) => {
   try {
     const { phone } = req.body;
 
@@ -744,7 +737,7 @@ app.post("/api/conversations/auto-assign", async (req, res) => {
 
     res.json({
       success: true,
-      agent
+      agent: withoutPassword(agent)
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -779,7 +772,7 @@ app.get("/api/conversations", async (req, res) => {
         tags: item.tags || "",
         ai_suggestion: item.ai_suggestion || "",
         assigned_to: item.assigned_to || "Admin",
-        assigned_to_email: item.assigned_to_email || "bruno.coop32@icloud.com",
+        assigned_to_email: item.assigned_to_email || (process.env.ADMIN_EMAIL || ""),
         priority: item.priority || "Quente",
         last_activity: item.last_activity || item.created_at,
         unread_count: 0,
@@ -932,7 +925,21 @@ app.post("/api/ai-suggestion", async (req, res) => {
   }
 });
 
+app.get("/webhook", (req, res) => {
+  const expected = process.env.WHATSAPP_VERIFY_TOKEN;
+
+  if (expected && req.query["hub.verify_token"] === expected) {
+    return res.type("text/plain").send(String(req.query["hub.challenge"]));
+  }
+
+  res.sendStatus(403);
+});
+
 app.post("/webhook", async (req, res) => {
+  if (!validSignature(req.rawBody, req.get("x-hub-signature-256"), process.env.WHATSAPP_APP_SECRET)) {
+    return res.sendStatus(401);
+  }
+
   try {
     const value = req.body.entry?.[0]?.changes?.[0]?.value;
     const message = value?.messages?.[0];

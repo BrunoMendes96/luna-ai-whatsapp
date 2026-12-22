@@ -14,8 +14,43 @@ import {
   Cell
 } from "recharts";
 
-const API_URL = "https://luna-ai-whatsapp-production.up.railway.app";
-const socket = io(API_URL, { transports: ["websocket", "polling"] });
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+// Versões antigas guardavam a senha no navegador.
+localStorage.removeItem("saved_password");
+
+function readSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("luna_admin"));
+    return saved?.token ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+const socket = io(API_URL, {
+  transports: ["websocket", "polling"],
+  autoConnect: false,
+  auth: (send) => send({ token: readSession()?.token })
+});
+
+async function authFetch(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${readSession()?.token}` }
+  });
+
+  if (response.status === 401) {
+    localStorage.removeItem("luna_admin");
+    window.location.reload();
+  }
+
+  return response;
+}
+
+function mediaUrl(id) {
+  return `${API_URL}/api/media/${id}?token=${readSession()?.mediaToken}`;
+}
 
 const STATUS_OPTIONS = [
   "Novo Lead",
@@ -134,13 +169,10 @@ function Avatar({ conversation }) {
 }
 
 function App() {
-  const [session, setSession] = useState(() => {
-    const saved = localStorage.getItem("luna_admin");
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [session, setSession] = useState(readSession);
 
   const [email, setEmail] = useState(localStorage.getItem("saved_email") || "");
-  const [password, setPassword] = useState(localStorage.getItem("saved_password") || "");
+  const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -229,7 +261,7 @@ function App() {
 
   async function loadConversations(options = {}) {
     try {
-      const response = await fetch(`${API_URL}/api/conversations`);
+      const response = await authFetch(`${API_URL}/api/conversations`);
       const data = await response.json();
 
       if (!Array.isArray(data)) return;
@@ -257,7 +289,7 @@ function App() {
 
   async function loadAppointments() {
     try {
-      const response = await fetch(`${API_URL}/api/appointments`);
+      const response = await authFetch(`${API_URL}/api/appointments`);
       const data = await response.json();
       setAppointments(Array.isArray(data) ? data : []);
     } catch (error) {
@@ -267,36 +299,18 @@ function App() {
 
   async function loadAgents() {
     try {
-      const response = await fetch(`${API_URL}/api/agents`);
+      const response = await authFetch(`${API_URL}/api/agents`);
       const data = await response.json();
 
-      if (Array.isArray(data) && data.length > 0) {
-        setAgents(data);
-      } else {
-        setAgents([
-          {
-            name: "Admin",
-            email: "bruno.coop32@icloud.com",
-            role: "admin",
-            online: true
-          }
-        ]);
-      }
+      setAgents(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error(error);
-      setAgents([
-        {
-          name: "Admin",
-          email: "bruno.coop32@icloud.com",
-          role: "admin",
-          online: true
-        }
-      ]);
+      setAgents([]);
     }
   }
 
   async function updateStatus(phone, status) {
-    await fetch(`${API_URL}/api/conversations/status`, {
+    await authFetch(`${API_URL}/api/conversations/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone, status })
@@ -306,7 +320,7 @@ function App() {
   }
 
   async function updateDetails(phone, customer_name, notes) {
-    await fetch(`${API_URL}/api/conversations/details`, {
+    await authFetch(`${API_URL}/api/conversations/details`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone, customer_name, notes })
@@ -316,7 +330,7 @@ function App() {
   }
 
   async function updateTags(phone, tags) {
-    await fetch(`${API_URL}/api/conversations/tags`, {
+    await authFetch(`${API_URL}/api/conversations/tags`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone, tags })
@@ -334,7 +348,7 @@ function App() {
     const agent = agents.find((item) => item.email === agentEmail);
     if (!agent) return;
 
-    const response = await fetch(`${API_URL}/api/conversations/assign`, {
+    const response = await authFetch(`${API_URL}/api/conversations/assign`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -361,7 +375,7 @@ function App() {
       return;
     }
 
-    const response = await fetch(`${API_URL}/api/conversations/auto-assign`, {
+    const response = await authFetch(`${API_URL}/api/conversations/auto-assign`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone })
@@ -379,7 +393,7 @@ function App() {
   }
 
   async function generateSuggestion(phone) {
-    await fetch(`${API_URL}/api/ai-suggestion`, {
+    await authFetch(`${API_URL}/api/ai-suggestion`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone })
@@ -390,7 +404,7 @@ function App() {
   }
 
   async function followUp(phone) {
-    await fetch(`${API_URL}/api/follow-up`, {
+    await authFetch(`${API_URL}/api/follow-up`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone })
@@ -401,7 +415,7 @@ function App() {
   }
 
   async function markAsRead(phone) {
-    await fetch(`${API_URL}/api/conversations/read`, {
+    await authFetch(`${API_URL}/api/conversations/read`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone })
@@ -414,7 +428,7 @@ function App() {
     const message = replyMessage[phone];
     if (!message?.trim()) return;
 
-    const response = await fetch(`${API_URL}/api/send-message`, {
+    const response = await authFetch(`${API_URL}/api/send-message`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone, message })
@@ -439,7 +453,7 @@ function App() {
 
     if (!appointmentDate) return;
 
-    const response = await fetch(`${API_URL}/api/confirm-appointment`, {
+    const response = await authFetch(`${API_URL}/api/confirm-appointment`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -491,16 +505,14 @@ function App() {
         return;
       }
 
-      const userSession = { user: data.user };
+      const userSession = { user: data.user, token: data.token, mediaToken: data.mediaToken };
 
       localStorage.setItem("luna_admin", JSON.stringify(userSession));
 
       if (remember) {
         localStorage.setItem("saved_email", email);
-        localStorage.setItem("saved_password", password);
       } else {
         localStorage.removeItem("saved_email");
-        localStorage.removeItem("saved_password");
       }
 
       setSession(userSession);
@@ -525,11 +537,11 @@ function App() {
     loadAppointments();
     loadAgents();
 
-    socket.emit("panel_online", { user: session.user.email });
+    socket.connect();
 
     socket.on("connect", () => {
       setSocketConnected(true);
-      socket.emit("panel_online", { user: session.user.email });
+      socket.emit("panel_online");
     });
 
     socket.on("disconnect", () => setSocketConnected(false));
@@ -598,6 +610,7 @@ function App() {
       socket.off("online_users");
       socket.off("online_agents");
       socket.off("conversation_summary");
+      socket.disconnect();
       socket.off("ai_suggestion");
     };
   }, [session]);
@@ -645,12 +658,6 @@ function App() {
           >
             {loginLoading ? "Entrando..." : "Entrar"}
           </button>
-
-          <div className="mt-5 bg-[#050816] border border-white/10 rounded-xl p-3 text-xs text-zinc-400 space-y-1">
-            <p>Admin: bruno.coop32@icloud.com</p>
-            <p>Atendente: maria@luna.com</p>
-            <p>Senha inicial: 123456</p>
-          </div>
         </form>
       </div>
     );
@@ -1101,7 +1108,7 @@ const audioFile = new File([audioBlob], "audio.webm", {
       formData.append("file", audioFile);
       formData.append("phone", phone);
 
-      const response = await fetch(`${API_URL}/api/send-media`, {
+      const response = await authFetch(`${API_URL}/api/send-media`, {
         method: "POST",
         body: formData
       });
@@ -1144,7 +1151,7 @@ async function handleFileUpload(event, phone) {
     formData.append("file", file);
     formData.append("phone", phone);
 
-    const response = await fetch(`${API_URL}/api/send-media`, {
+    const response = await authFetch(`${API_URL}/api/send-media`, {
       method: "POST",
       body: formData
     });
@@ -1465,18 +1472,18 @@ function MessageBubble({ msg }) {
       <p>{msg.content}</p>
 
       {msg.type === "image" && msg.media_url && (
-        <img src={`${API_URL}/api/media/${msg.media_url}`} className="mt-2 rounded-xl" alt="Mídia" />
+        <img src={mediaUrl(msg.media_url)} className="mt-2 rounded-xl" alt="Mídia" />
       )}
 
       {msg.type === "audio" && msg.media_url && (
         <audio controls className="mt-2 w-full">
-          <source src={`${API_URL}/api/media/${msg.media_url}`} />
+          <source src={mediaUrl(msg.media_url)} />
         </audio>
       )}
 
       {msg.type === "document" && msg.media_url && (
         <a
-          href={`${API_URL}/api/media/${msg.media_url}`}
+          href={mediaUrl(msg.media_url)}
           target="_blank"
           rel="noreferrer"
           className="text-blue-400 underline mt-2 block"
