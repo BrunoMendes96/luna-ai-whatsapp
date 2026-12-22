@@ -389,7 +389,8 @@ async function getAgentsDashboard() {
   const { data: appointments, error: appointmentsError } = await supabase
     .from("appointments")
     .select("phone, price, confirmed")
-    .eq("company_id", companyId());
+    .eq("company_id", companyId())
+    .eq("confirmed", true);
 
   if (appointmentsError) throw appointmentsError;
 
@@ -1570,12 +1571,47 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
   }
 });
 
+// Mudar dia, hora, duração, serviço ou valor; ou "cancelar" (não veio/desmarcou): fica guardada mas deixa de contar.
+app.put("/api/appointments/:id", async (req, res) => {
+  try {
+    const todas = await companyAppointments();
+    const atual = todas.find((a) => a.confirmed && String(a.id) === req.params.id);
+    if (!atual) return res.status(404).json({ error: "Marcação não encontrada" });
+    if (req.user.role !== "admin" && !(await ownPhones(req.user.email)).has(atual.phone)) {
+      return res.status(403).json({ error: "Este lead não é teu" });
+    }
+
+    let patch = { confirmed: false };
+    if (req.body.cancelar !== true) {
+      const business = await getBusiness();
+      const duration = Number(req.body.duration) || atual.duration || business.horario.duracao;
+      const problema = problemaNaMarcacao(business, req.body.appointment_date, duration, todas.filter((a) => a !== atual));
+      if (problema) return res.status(400).json({ error: problema });
+      patch = {
+        appointment_date: req.body.appointment_date,
+        duration,
+        service: String(req.body.service || "").trim().slice(0, 100) || atual.service,
+        price: Number(String(req.body.price || 0).replace(",", ".")) || 0
+      };
+    }
+
+    const { error } = await supabase.from("appointments").update(patch).eq("company_id", companyId()).eq("id", atual.id);
+    if (error) return res.status(500).json({ error: error.message });
+
+    emitRealtime("appointment_confirmed", { phone: atual.phone });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get("/api/appointments", async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("appointments")
       .select("*")
       .eq("company_id", companyId())
+      .eq("confirmed", true)
       .order("created_at", { ascending: false });
 
     if (error) {

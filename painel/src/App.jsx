@@ -2,17 +2,7 @@ import Aparencia from "./Aparencia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Cell
-} from "recharts";
-import { Agenda, Definicoes, Experimentar, Clientes, ConfirmarMarcacao, formatSlot } from "./Gestao.jsx";
+import { Agenda, Definicoes, Experimentar, Clientes, ConfirmarMarcacao, EditarMarcacao, formatSlot } from "./Gestao.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV ? "http://localhost:3000" : window.location.origin);
@@ -135,21 +125,6 @@ function isAgentOnline(agent, onlineAgents) {
   return Object.values(onlineAgents || {}).includes(agent.email) || agent.online;
 }
 
-function ChartTooltip({ active, payload, label }) {
-  if (!active || !payload || payload.length === 0) return null;
-
-  const current = payload[0];
-
-  return (
-    <div className="bg-[var(--bg)] border border-zinc-700 rounded-xl px-3 py-2 shadow-2xl">
-      <p className="text-xs text-zinc-400">{label || current?.name || "Valor"}</p>
-      <p className="text-sm font-bold text-white">
-        {current?.dataKey === "value" ? formatMoney(current?.value) : current?.value}
-      </p>
-    </div>
-  );
-}
-
 function Avatar({ conversation }) {
   const customPhoto = localStorage.getItem(`avatar_${conversation.phone}`);
 
@@ -184,6 +159,7 @@ function App() {
 
   const [conversations, setConversations] = useState([]);
   const [appointments, setAppointments] = useState([]);
+  const [editing, setEditing] = useState(null);
   const [agents, setAgents] = useState([]);
   const [replyMessage, setReplyMessage] = useState({});
   const [search, setSearch] = useState("");
@@ -252,7 +228,7 @@ function App() {
   ).length;
 
   const statusData = STATUS_OPTIONS.map((status) => ({
-    name: status.replace("Aguardando Confirmação", "Por confirmar"),
+    name: statusLabel(status),
     total: visibleConversations.filter((item) => (item.status || "Novo Lead") === status).length
   }));
 
@@ -683,8 +659,8 @@ function App() {
 
         {view === "agenda" && (
           <>
-            <Agenda api={authFetch} baseUrl={API_URL} appointments={visibleAppointments} />
-            <Appointments appointments={visibleAppointments} />
+            <Agenda api={authFetch} baseUrl={API_URL} appointments={appointments} onEdit={setEditing} />
+            <Appointments appointments={visibleAppointments} onEdit={setEditing} />
           </>
         )}
         {view === "definicoes" && (
@@ -692,6 +668,18 @@ function App() {
         )}
         {view === "teste" && <Experimentar api={authFetch} baseUrl={API_URL} />}
         {view === "clientes" && currentUser?.owner && <Clientes api={authFetch} baseUrl={API_URL} />}
+        {editing && (
+          <EditarMarcacao
+            api={authFetch}
+            baseUrl={API_URL}
+            marcacao={editing}
+            onClose={() => setEditing(null)}
+            onDone={(message) => {
+              setEditing(null);
+              addToast(message);
+            }}
+          />
+        )}
         {confirming && (
           <ConfirmarMarcacao
             api={authFetch}
@@ -777,21 +765,21 @@ function App() {
         </div>
 
         <div className="mb-5">
-          <ChartBox title="Contactos por estado">
-            <ResponsiveContainer width="100%" height={210}>
-              <BarChart data={statusData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.25)" />
-                <XAxis dataKey="name" tick={{ fill: "#999", fontSize: 10 }} />
-                <YAxis tick={{ fill: "#999", fontSize: 10 }} />
-                <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="total" radius={[8, 8, 0, 0]}>
-                  {statusData.map((entry, index) => (
-                    <Cell key={entry.name} fill={Object.values(STATUS_COLORS)[index % 5]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </ChartBox>
+          <div className="entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
+            <h2 className="font-bold">Onde estão os teus contactos</h2>
+            <p className="text-xs text-zinc-400 mb-3">Quantas pessoas há em cada caixa de cima.</p>
+            <ul className="space-y-2">
+              {statusData.map((item, index) => (
+                <li key={item.name} className="flex items-center gap-3 text-sm">
+                  <span className="w-32 sm:w-48 shrink-0">{item.name}</span>
+                  <span aria-hidden="true" className="flex-1 h-2.5 rounded-full bg-[var(--bg)] overflow-hidden">
+                    <span className="block h-full rounded-full" style={{ width: `${(item.total / Math.max(1, ...statusData.map((x) => x.total))) * 100}%`, background: Object.values(STATUS_COLORS)[index] }} />
+                  </span>
+                  <strong className="w-6 text-right">{item.total}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
 
         </div>
 
@@ -1435,16 +1423,7 @@ function FinanceCard({ title, value, subtitle }) {
   );
 }
 
-function ChartBox({ title, children }) {
-  return (
-    <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl p-4 shadow-xl">
-      <h2 className="font-bold mb-4">{title}</h2>
-      {children}
-    </div>
-  );
-}
-
-function Appointments({ appointments }) {
+function Appointments({ appointments, onEdit }) {
   return (
     <div className="mt-5 bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
       <div className="flex justify-between items-center mb-4">
@@ -1460,6 +1439,9 @@ function Appointments({ appointments }) {
             <p className="text-xs mt-2">{item.service}</p>
             <p className="text-xs text-green-400">{formatSlot(item.appointment_date)}</p>
             <p className="text-xs text-emerald-400 font-bold">{formatMoney(item.price)}</p>
+            <button type="button" className="mt-2 w-full rounded-lg border border-white/10 py-1.5 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>
+              Editar
+            </button>
           </div>
         ))}
       </div>

@@ -41,9 +41,13 @@ function useApi(api, url) {
   return { data, error, load };
 }
 
-export function Agenda({ api, baseUrl, appointments }) {
+export function Agenda({ api, baseUrl, appointments, onEdit }) {
   const [date, setDate] = useState(today);
-  const { data, error } = useApi(api, `${baseUrl}/api/agenda?date=${date}&v=${appointments.length}`);
+  const { data, error, load } = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
+
+  useEffect(() => {
+    load();
+  }, [appointments]);
 
   return (
     <section className={card}>
@@ -54,12 +58,17 @@ export function Agenda({ api, baseUrl, appointments }) {
       {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
       {data && data.length === 0 && <p className="text-zinc-400 text-sm">Fechado neste dia.</p>}
       <ul className="space-y-2">
-        {data?.map((slot) => (
+        {data?.map((slot, i) => (
           <li key={slot.hora} className={`flex gap-4 rounded-xl border p-3 text-sm ${slot.livre ? "border-white/10" : "border-purple-500 bg-purple-500/10"}`}>
             <strong className="w-12">{slot.hora}</strong>
             <span className={slot.livre ? "text-zinc-400" : ""}>
               {slot.livre ? "Livre" : `${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
             </span>
+            {slot.marcacao?.id && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
+              <button type="button" className="ml-auto self-center shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-1.5" aria-label={`Editar a marcação de ${slot.marcacao.customer_name}`} onClick={() => onEdit(slot.marcacao)}>
+                Editar
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -119,12 +128,12 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <p className="text-sm text-zinc-400 mb-2">
           {form.whatsappLigado
             ? "Está ligado: as respostas aos clientes saem do teu número."
-            : "Escreve o número que queres usar e carrega em Guardar. Ainda não fica ligado: ligamos nós contigo, com um código que recebes por SMS."}
+            : "Escreve o número de WhatsApp da tua empresa e carrega em Guardar. Depois falamos contigo para o ligar: vais receber um código por SMS."}
         </p>
         <label className="text-sm text-zinc-400">Número de WhatsApp da empresa
           <input type="tel" className={field} maxLength={20} placeholder="+351 912 345 678" pattern="\+?[0-9 ]{9,20}" title="Só algarismos, por exemplo +351 912 345 678" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
         </label>
-        {!form.whatsappLigado && <p className="text-xs text-zinc-400 mt-2">Usa um número que possa sair da aplicação WhatsApp do telemóvel: depois de ligado, as mensagens passam a aparecer só neste painel.</p>}
+        {!form.whatsappLigado && <p className="text-xs text-zinc-400 mt-2">Atenção: depois de ligado, esse número deixa de funcionar na aplicação WhatsApp do telemóvel e as conversas passam a aparecer aqui. Se queres continuar a usar o teu WhatsApp no telemóvel, escreve outro número.</p>}
       </section>
 
       <section className={card}>
@@ -149,7 +158,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <div className="grid grid-cols-3 gap-2 mb-3 text-sm text-zinc-400">
           <label>Abre<input type="time" className={field} value={form.horario.abre} onChange={(e) => horario({ abre: e.target.value })} /></label>
           <label>Fecha<input type="time" className={field} value={form.horario.fecha} onChange={(e) => horario({ fecha: e.target.value })} /></label>
-          <label>Minutos por marcação<input type="number" min="15" max="240" step="15" className={field} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
+          <label>Quanto demora uma marcação normal, em minutos (a agenda divide o dia em horários deste tamanho)<input type="number" min="15" max="240" step="15" className={field} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
         </div>
         <label className="text-sm text-zinc-400 block mb-4">
           Morada
@@ -352,6 +361,67 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
           <button type="button" className="text-zinc-400 text-sm px-3" onClick={onClose}>Cancelar</button>
           <button className={primary} disabled={!hora || !servico}>Confirmar marcação</button>
         </div>
+      </form>
+    </div>
+  );
+}
+
+export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
+  const [dia, hora] = String(marcacao.appointment_date || "").split(" ");
+  const [form, setForm] = useState({
+    date: /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : today(),
+    hora: hora || "",
+    duration: marcacao.duration || 60,
+    service: marcacao.service || "",
+    price: comVirgula(Number(marcacao.price) || 0)
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const change = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+
+  async function send(body, message) {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await post(api, `${baseUrl}/api/appointments/${marcacao.id}`, body, "PUT");
+      if (!response.ok) return setError((await response.json()).error);
+      onDone(message);
+    } catch {
+      setError("Não foi possível guardar. Tenta outra vez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(e) {
+    e.preventDefault();
+    send({ appointment_date: `${form.date} ${form.hora}`, duration: Number(form.duration), service: form.service, price: form.price }, "Marcação alterada");
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editar marcação">
+      <form onSubmit={save} className={`${card} w-full max-w-sm max-h-full overflow-y-auto text-sm`}>
+        <h2 className="font-bold mb-3">Editar marcação de {marcacao.customer_name || "cliente"}</h2>
+        <div className="grid grid-cols-2 gap-2 mb-2">
+          <label className="text-zinc-400">Dia<input type="date" className={field} value={form.date} onChange={change("date")} required /></label>
+          <label className="text-zinc-400">Hora<input type="time" className={field} value={form.hora} onChange={change("hora")} required /></label>
+        </div>
+        <label className="text-zinc-400 block mb-2">Duração
+          <select className={field} value={form.duration} onChange={change("duration")}>
+            {[...new Set([...DURACOES, Number(form.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}
+          </select>
+        </label>
+        <label className="text-zinc-400 block mb-2">Serviço<input className={field} maxLength={100} value={form.service} onChange={change("service")} required /></label>
+        <label className="text-zinc-400 block mb-3">Valor em euros<input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={form.price} onChange={change("price")} required /></label>
+        <p className="text-xs text-zinc-400 mb-3">O cliente não recebe mensagem automática: avisa-o se mudares a hora.</p>
+        {error && <p role="alert" className="text-red-300 mb-2">{error}</p>}
+        <div className="flex gap-2 mb-2">
+          <button className={`${primary} flex-1`} disabled={busy}>Guardar</button>
+          <button type="button" className="rounded-xl border border-white/10 px-4" onClick={onClose}>Fechar</button>
+        </div>
+        <button type="button" disabled={busy} className="w-full rounded-xl border border-red-400/40 text-red-300 py-2.5" onClick={() => window.confirm("Retirar esta marcação da agenda e das contas?") && send({ cancelar: true }, "Marcação retirada")}>
+          Não veio ou desmarcou
+        </button>
       </form>
     </div>
   );
