@@ -3,7 +3,8 @@ export function detectAppointment(text) {
 
   const dateMatch =
     message.match(/\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/) ||
-    message.match(/\bdia\s+\d{1,2}\b/);
+    message.match(/\bdia\s+\d{1,2}\b/) ||
+    message.match(/(?<![a-zà-ú])(?:hoje|amanh[ãa]|(?:segunda|ter[çc]a|quarta|quinta|sexta)(?:-feira)?|s[áa]bado|domingo)(?![a-zà-ú])/);
 
   // (?<![a-zà-ú]) impede que "mas 2" ou "duas 3" contem como hora.
   const hourMatch =

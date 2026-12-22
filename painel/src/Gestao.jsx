@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const card = "bg-[#0b1023] border border-zinc-800 rounded-2xl p-4";
-const field = "bg-[#050816] border border-white/10 rounded-xl p-2.5 text-sm w-full";
+const card = "bg-[#1d1916] border border-zinc-800 rounded-2xl p-4";
+const field = "bg-[#14110f] border border-white/10 rounded-xl p-2.5 text-sm w-full";
 const primary = "bg-purple-500 text-white font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
 
 const DURACOES = [30, 60, 90, 120, 180, 240, 300, 360, 480];
@@ -195,7 +195,7 @@ export function Experimentar({ api, baseUrl }) {
       <p className="text-sm text-zinc-400 mb-3">Escreve como se fosses um cliente. Nada é enviado para o WhatsApp.</p>
       <ul className="space-y-2 mb-3" aria-live="polite">
         {history.map((m, i) => (
-          <li key={i} className={`rounded-xl p-3 text-sm max-w-[85%] ${m.role === "user" ? "ml-auto bg-purple-500/20" : "bg-[#050816]"}`}>{m.content}</li>
+          <li key={i} className={`rounded-xl p-3 text-sm max-w-[85%] ${m.role === "user" ? "ml-auto bg-purple-500/20" : "bg-[#14110f]"}`}>{m.content}</li>
         ))}
       </ul>
       {error && <p role="alert" className="text-red-300 text-sm mb-2">{error}</p>}

@@ -23,7 +23,7 @@ export const businesses = {
   demo_barbearia: {
     nome: "Barbearia do Miguel",
     ramo: "cortes de cabelo e barba",
-    tema: "petroleo",
+    tema: "violeta",
     morada: "Praça Imaginária 3, Braga",
     horario: { dias: [1, 2, 3, 4, 5, 6], abre: "09:00", fecha: "19:00", duracao: 30 },
     precos: [["Corte de cabelo", 14], ["Barba", 9], ["Corte e barba", 20], ["Corte de criança", 11]]

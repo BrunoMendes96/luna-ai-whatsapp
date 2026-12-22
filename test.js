@@ -72,3 +72,8 @@ tries.fail("a", 0); tries.fail("a", 1);
 assert.equal(tries.blocked("a", 2), true);
 assert.equal(tries.blocked("a", 2000), false);
 console.log("OK segurança");
+
+const { detectAppointment: pede } = await import("./appointment.js");
+for (const texto of ["Posso ir amanhã às 10h?", "quinta às 17h", "sábado 15:30"]) assert.ok(pede(texto), texto);
+for (const texto of ["Têm vaga amanhã?", "são 2 às vezes"]) assert.equal(pede(texto), null, texto);
+console.log("OK marcações");

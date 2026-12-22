@@ -63,7 +63,7 @@ const STATUS_OPTIONS = [
 const STATUS_LABELS = { "Novo Lead": "Novo contacto", "Aguardando Confirmação": "A aguardar confirmação" };
 const statusLabel = (status) => STATUS_LABELS[status] || status;
 
-const COLORS = ["#8b5cf6", "#22c55e", "#3b82f6", "#f59e0b", "#ef4444"];
+const COLORS = ["#c79a72", "#a98467", "#d8b99a", "#8a9a7b", "#b5654d"];
 
 function formatMoney(value) {
   return Number(value || 0).toLocaleString("pt-PT", {
@@ -140,7 +140,7 @@ function ChartTooltip({ active, payload, label }) {
   const current = payload[0];
 
   return (
-    <div className="bg-[#050816] border border-zinc-700 rounded-xl px-3 py-2 shadow-2xl">
+    <div className="bg-[#14110f] border border-zinc-700 rounded-xl px-3 py-2 shadow-2xl">
       <p className="text-xs text-zinc-400">{label || current?.name || "Valor"}</p>
       <p className="text-sm font-bold text-white">
         {current?.dataKey === "value" ? formatMoney(current?.value) : current?.value}
@@ -567,10 +567,10 @@ function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[#050816] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#14110f] text-white flex items-center justify-center p-6">
         <form
           onSubmit={login}
-          className="bg-[#0b1023] p-8 rounded-3xl w-full max-w-sm border border-zinc-800 shadow-2xl"
+          className="bg-[#1d1916] p-8 rounded-3xl w-full max-w-sm border border-zinc-800 shadow-2xl"
         >
           <h1 className="text-3xl font-black mb-2 text-purple-300">
             Atendimento
@@ -610,7 +610,7 @@ function App() {
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full mb-3 bg-[#050816] border border-white/10 rounded-xl p-3"
+              className="w-full mb-3 bg-[#14110f] border border-white/10 rounded-xl p-3"
             />
           )}
 
@@ -627,7 +627,7 @@ function App() {
 
   return (
     <div
-      className="min-h-screen bg-[#050816] text-white p-4"
+      className="min-h-screen bg-[#14110f] text-white p-4"
       onClick={() => {
         interactedRef.current = true;
       }}
@@ -716,10 +716,10 @@ function App() {
             placeholder="Procurar por nome, telefone, observação ou mensagem..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-[#0b1023] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
+            className="w-full bg-[#1d1916] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
           />
 
-          <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl px-4 py-3 text-sm flex justify-between items-center">
+          <div className="bg-[#1d1916] border border-zinc-800 rounded-2xl px-4 py-3 text-sm flex justify-between items-center">
             <span className="text-zinc-400">Contactos ativos</span>
             <strong>{activeLeads}</strong>
           </div>
@@ -804,7 +804,7 @@ function App() {
 
 function AgentBar({ agents, onlineAgents }) {
   return (
-    <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl p-4 mb-5">
+    <div className="bg-[#1d1916] border border-zinc-800 rounded-2xl p-4 mb-5">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <p className="text-sm font-bold">Equipa de atendimento</p>
@@ -818,7 +818,7 @@ function AgentBar({ agents, onlineAgents }) {
             return (
               <div
                 key={agent.email || agent.name}
-                className="bg-[#050816] border border-white/10 rounded-xl px-3 py-2 flex items-center gap-2"
+                className="bg-[#14110f] border border-white/10 rounded-xl px-3 py-2 flex items-center gap-2"
               >
                 <span className={`w-2 h-2 rounded-full ${online ? "bg-green-400" : "bg-zinc-500"}`} />
                 <span className="text-xs text-zinc-300">{agent.name}</span>
@@ -874,7 +874,7 @@ function Column({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          className={`shrink-0 w-[270px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[220px] bg-[#0b1023] border rounded-3xl h-[540px] overflow-hidden transition ${
+          className={`shrink-0 w-[270px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[220px] bg-[#1d1916] border rounded-3xl h-[540px] overflow-hidden transition ${
             snapshot.isDraggingOver ? "border-purple-500 bg-purple-500/10" : "border-zinc-800"
           }`}
         >
@@ -897,7 +897,7 @@ function Column({
                         setSelectedConversation(conversation);
                         socket.emit("lead_opened", { phone: conversation.phone });
                       }}
-                      className={`bg-[#111827] border rounded-2xl p-3 transition cursor-pointer ${
+                      className={`bg-[#27221d] border rounded-2xl p-3 transition cursor-pointer ${
                         isSelected ? "border-purple-500 ring-2 ring-purple-500/40" : "border-white/10"
                       } ${snapshot.isDragging ? "ring-2 ring-purple-500 scale-[1.02]" : ""}`}
                     >
@@ -967,7 +967,7 @@ function Column({
                       </div>
 
                       <select
-                        className="w-full bg-[#050816] border border-white/10 rounded-lg p-2 text-xs"
+                        className="w-full bg-[#14110f] border border-white/10 rounded-lg p-2 text-xs"
                         value={conversation.status || "Novo Lead"}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => updateStatus(conversation.phone, e.target.value)}
@@ -1019,7 +1019,7 @@ function LeadPanel({
 
   if (!conversation) {
     return (
-      <div className="bg-[#0b1023] border border-zinc-800 rounded-3xl p-6 min-h-[540px] 2xl:sticky 2xl:top-4 hidden 2xl:flex items-center justify-center">
+      <div className="bg-[#1d1916] border border-zinc-800 rounded-3xl p-6 min-h-[540px] 2xl:sticky 2xl:top-4 hidden 2xl:flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 rounded-3xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center mx-auto mb-4">
             <span className="text-3xl">✨</span>
@@ -1156,7 +1156,7 @@ async function handleFileUpload(event, phone) {
 }
 
   return (
-    <div className="bg-[#0b1023] border border-zinc-800 rounded-3xl overflow-hidden fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] overflow-y-auto shadow-2xl 2xl:shadow-none 2xl:static 2xl:w-auto 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-32px)] flex flex-col">
+    <div className="bg-[#1d1916] border border-zinc-800 rounded-3xl overflow-hidden fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] overflow-y-auto shadow-2xl 2xl:shadow-none 2xl:static 2xl:w-auto 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-32px)] flex flex-col">
       <div className="p-4 border-b border-white/10 bg-gradient-to-r from-purple-500/10 to-transparent">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -1218,10 +1218,10 @@ async function handleFileUpload(event, phone) {
           <InfoBox label="Não lidas" value={conversation.unread_count || 0} />
         </div>
 
-        <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
+        <div className="bg-[#14110f] border border-white/10 rounded-2xl p-3 mb-3">
           <p className="text-xs text-zinc-400 mb-2">Estado</p>
           <select
-            className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-3 text-xs"
+            className="w-full bg-[#1d1916] border border-white/10 rounded-xl p-3 text-xs"
             value={conversation.status || "Novo Lead"}
             onChange={(e) => updateStatus(conversation.phone, e.target.value)}
           >
@@ -1242,7 +1242,7 @@ async function handleFileUpload(event, phone) {
           )}
         </div>
 
-        <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
+        <div className="bg-[#14110f] border border-white/10 rounded-2xl p-3 mb-3">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs text-zinc-400">Atendente responsável</p>
             {!admin && <span className="text-xs text-zinc-400">Só o admin altera</span>}
@@ -1250,7 +1250,7 @@ async function handleFileUpload(event, phone) {
 
           {admin ? (
             <select
-              className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-3 text-xs"
+              className="w-full bg-[#1d1916] border border-white/10 rounded-xl p-3 text-xs"
               value={conversation.assigned_to_email || ""}
               onChange={(e) => assignAgent(conversation.phone, e.target.value)}
             >
@@ -1266,7 +1266,7 @@ async function handleFileUpload(event, phone) {
               })}
             </select>
           ) : (
-            <div className="bg-[#0b1023] border border-white/10 rounded-xl p-3 text-xs text-blue-300">
+            <div className="bg-[#1d1916] border border-white/10 rounded-xl p-3 text-xs text-blue-300">
               {conversation.assigned_to || currentUser?.name || "Atendente"}
             </div>
           )}
@@ -1302,11 +1302,11 @@ async function handleFileUpload(event, phone) {
           </div>
         )}
 
-        <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
+        <div className="bg-[#14110f] border border-white/10 rounded-2xl p-3 mb-3">
           <p className="text-xs text-zinc-400 mb-2">Dados do contacto</p>
 
           <input
-            className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 mb-2 text-xs"
+            className="w-full bg-[#1d1916] border border-white/10 rounded-xl p-2 mb-2 text-xs"
             placeholder="Nome"
             defaultValue={conversation.customer_name || ""}
             onBlur={(e) =>
@@ -1315,7 +1315,7 @@ async function handleFileUpload(event, phone) {
           />
 
           <textarea
-            className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 mb-2 text-xs h-20"
+            className="w-full bg-[#1d1916] border border-white/10 rounded-xl p-2 mb-2 text-xs h-20"
             placeholder="Observações"
             defaultValue={conversation.notes || ""}
             onBlur={(e) =>
@@ -1324,7 +1324,7 @@ async function handleFileUpload(event, phone) {
           />
 
           <input
-            className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 text-xs"
+            className="w-full bg-[#1d1916] border border-white/10 rounded-xl p-2 text-xs"
             placeholder="Etiquetas"
             defaultValue={conversation.tags || ""}
             onBlur={(e) => updateTags(conversation.phone, e.target.value)}
@@ -1332,7 +1332,7 @@ async function handleFileUpload(event, phone) {
         </div>
 
         <div
-          className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3"
+          className="bg-[#14110f] border border-white/10 rounded-2xl p-3 mb-3"
           onClick={() => markAsRead(conversation.phone)}
         >
           <div className="flex justify-between items-center mb-3">
@@ -1352,7 +1352,7 @@ async function handleFileUpload(event, phone) {
         </div>
       </div>
 
-      <div className="p-4 border-t border-white/10 bg-[#050816]">
+      <div className="p-4 border-t border-white/10 bg-[#14110f]">
         <p className="text-xs text-zinc-400 mb-2">Responder WhatsApp</p>
         <div className="flex gap-2 mt-2">
   <button
@@ -1386,7 +1386,7 @@ async function handleFileUpload(event, phone) {
 
         <div className="flex gap-2">
           <input
-            className="flex-1 bg-[#0b1023] border border-white/10 rounded-xl p-3 text-xs"
+            className="flex-1 bg-[#1d1916] border border-white/10 rounded-xl p-3 text-xs"
             placeholder="Escreve uma resposta..."
             value={replyMessage[conversation.phone] || ""}
             onChange={(e) =>
@@ -1415,7 +1415,7 @@ async function handleFileUpload(event, phone) {
 
 function InfoBox({ label, value }) {
   return (
-    <div className="bg-[#050816] border border-white/10 rounded-xl p-3">
+    <div className="bg-[#14110f] border border-white/10 rounded-xl p-3">
       <p className="text-xs text-zinc-400">{label}</p>
       <p className="text-xs text-purple-300 font-bold mt-1">{value}</p>
     </div>
@@ -1464,7 +1464,7 @@ function MessageBubble({ msg }) {
 
 function FinanceCard({ title, value, subtitle }) {
   return (
-    <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl p-4 shadow-xl">
+    <div className="bg-[#1d1916] border border-zinc-800 rounded-2xl p-4 shadow-xl">
       <p className="text-xs text-zinc-400">{title}</p>
       <p className="text-2xl font-black mt-2">{value}</p>
       <p className="text-xs text-zinc-400 mt-2">{subtitle}</p>
@@ -1474,7 +1474,7 @@ function FinanceCard({ title, value, subtitle }) {
 
 function ChartBox({ title, children }) {
   return (
-    <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl p-4 shadow-xl">
+    <div className="bg-[#1d1916] border border-zinc-800 rounded-2xl p-4 shadow-xl">
       <h2 className="font-bold mb-4">{title}</h2>
       {children}
     </div>
@@ -1483,7 +1483,7 @@ function ChartBox({ title, children }) {
 
 function Appointments({ appointments }) {
   return (
-    <div className="mt-5 bg-[#0b1023] border border-zinc-800 rounded-2xl p-4">
+    <div className="mt-5 bg-[#1d1916] border border-zinc-800 rounded-2xl p-4">
       <div className="flex justify-between items-center mb-4">
         <h2 className="font-bold">Todas as marcações</h2>
         <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{appointments.length}</span>
@@ -1491,7 +1491,7 @@ function Appointments({ appointments }) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3">
         {appointments.map((item) => (
-          <div key={item.id} className="bg-[#111827] border border-white/10 rounded-xl p-3">
+          <div key={item.id} className="bg-[#27221d] border border-white/10 rounded-xl p-3">
             <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>
             <p className="text-xs text-zinc-400">{item.phone}</p>
             <p className="text-xs mt-2">{item.service}</p>
@@ -1510,7 +1510,7 @@ function ToastArea({ toasts }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="bg-[#0b1023] border border-zinc-700 rounded-2xl px-5 py-4 shadow-2xl"
+          className="bg-[#1d1916] border border-zinc-700 rounded-2xl px-5 py-4 shadow-2xl"
         >
           <p className="font-bold text-sm">Aviso</p>
           <p className="text-zinc-300 text-sm">{toast.message}</p>
