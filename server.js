@@ -12,7 +12,7 @@ import OpenAI from "openai";
 import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
-import { businesses, businessFor, replyPrompt } from "./businesses.js";
+import { businesses, businessFor, replyPrompt, mergeSettings, slotsFor, nextFreeSlots, cleanSettings } from "./businesses.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
 import { detectAppointment } from "./appointment.js";
@@ -48,6 +48,32 @@ app.use(express.json({
 app.use("/api", (req, res, next) =>
   req.path === "/login" ? next() : requireAuth(req, res, () => inTenant(req, res, next))
 );
+
+async function getBusiness() {
+  const { data, error } = await supabase
+    .from("company_settings")
+    .select("data")
+    .eq("company_id", companyId())
+    .maybeSingle();
+
+  if (error) console.error("ERRO DEFINIÇÕES:", error.message);
+  return mergeSettings(companyId(), data?.data);
+}
+
+async function companyAppointments() {
+  const { data, error } = await supabase
+    .from("appointments")
+    .select("*")
+    .eq("company_id", companyId());
+
+  if (error) throw error;
+  return data || [];
+}
+
+async function aiPrompt(history) {
+  const business = await getBusiness();
+  return replyPrompt(business, history, nextFreeSlots(business, await companyAppointments()));
+}
 
 // O dono de um lead é o atendente da mensagem mais recente.
 async function ownerOf(phone) {
@@ -452,7 +478,7 @@ async function generateSuggestion(phone) {
 
   const response = await openai.responses.create({
     model: process.env.AI_MODEL || "gpt-4.1-mini",
-    input: `${replyPrompt(companyId(), history)}
+    input: `${await aiPrompt(history)}
 
 Sugere a próxima mensagem que o atendente pode enviar. Responde só com a mensagem.`
   });
@@ -575,7 +601,7 @@ app.post("/api/login", async (req, res) => {
 
     if (error || !data || !(await checkPassword(password, data.password))) {
       return res.status(401).json({
-        error: "Email ou senha inválidos"
+        error: "Email ou palavra-passe inválidos"
       });
     }
 
@@ -584,7 +610,7 @@ app.post("/api/login", async (req, res) => {
     if (mustChange && (isWeak(newPassword) || newPassword === password)) {
       return res.status(403).json({
         mustChangePassword: true,
-        error: "Define uma senha nova, com pelo menos 8 caracteres"
+        error: "Define uma palavra-passe nova, com pelo menos 8 caracteres"
       });
     }
 
@@ -1118,7 +1144,7 @@ async function handleIncoming(value) {
 
     const response = await openai.responses.create({
       model: process.env.AI_MODEL || "gpt-4.1-mini",
-      input: replyPrompt(companyId(), history)
+      input: await aiPrompt(history)
     }).catch((e) => {
       console.error("ERRO IA:", e.message);
       return {}; // sem IA, segue a resposta de reserva
@@ -1126,7 +1152,7 @@ async function handleIncoming(value) {
 
     let reply =
       response.output_text ||
-      "Obrigada pela mensagem 😊 Vou verificar certinho para você.";
+      "Obrigada pela mensagem 😊 Vou verificar e já te respondo.";
 
     const appointment = detectAppointment(userText);
 
@@ -1170,6 +1196,53 @@ async function handleIncoming(value) {
   }
 }
 
+app.get("/api/settings", async (req, res) => {
+  try {
+    const { nome, morada, horario, precos } = await getBusiness();
+    res.json({ nome, morada, horario, precos });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.put("/api/settings", requireAdmin, async (req, res) => {
+  let data;
+  try {
+    data = cleanSettings(req.body);
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+
+  const { error } = await supabase
+    .from("company_settings")
+    .upsert({ company_id: companyId(), data, updated_at: new Date().toISOString() });
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ success: true });
+});
+
+app.get("/api/agenda", async (req, res) => {
+  const date = String(req.query.date || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "Data inválida" });
+
+  try {
+    const slots = slotsFor(await getBusiness(), date, await companyAppointments());
+
+    // Um atendente vê que a hora está ocupada, mas só o nome dos seus clientes.
+    if (req.user.role !== "admin") {
+      const phones = await ownPhones(req.user.email);
+      for (const slot of slots) {
+        if (slot.marcacao && !phones.has(slot.marcacao.phone)) {
+          slot.marcacao = { customer_name: "Ocupado", service: "outro atendente" };
+        }
+      }
+    }
+    res.json(slots);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post("/api/confirm-appointment", requireLead, async (req, res) => {
   try {
     const {
@@ -1194,15 +1267,8 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
     }
 
     if (existing && existing.length > 0) {
-      const occupiedMessage = `Esse horário já está ocupado 😢
-
-Pode me enviar outro dia ou horário que eu verifico para você?`;
-
-      await sendWhatsAppMessage(phone, occupiedMessage);
-      await saveMessage(phone, "assistant", occupiedMessage);
-
-      return res.status(400).json({
-        error: "Esse horário já está ocupado. Avisei o cliente no WhatsApp."
+            return res.status(400).json({
+        error: "Essa hora já está ocupada. Escolhe outra."
       });
     }
 
@@ -1235,15 +1301,17 @@ Pode me enviar outro dia ou horário que eu verifico para você?`;
       .eq("company_id", companyId())
       .eq("phone", phone);
 
-    const confirmationMessage = `Agendamento confirmado 😊
+    const quando = String(appointment_date).replace(/^\d{4}-(\d{2})-(\d{2}) /, "$2/$1 às ");
+    const confirmationMessage = `Marcação confirmada 😊\n\nServiço: ${service}\nDia e hora: ${quando}\n\nEsperamos por ti!`;
 
-Serviço: ${service}
-Data/Hora: ${appointment_date}
-
-Esperamos você 💙`;
-
-    await sendWhatsAppMessage(phone, confirmationMessage);
-    await saveMessage(phone, "assistant", confirmationMessage);
+    let warning;
+    try {
+      await sendWhatsAppMessage(phone, confirmationMessage);
+      await saveMessage(phone, "assistant", confirmationMessage);
+    } catch (sendError) {
+      console.error("ERRO CONFIRMAÇÃO:", sendError.response?.data || sendError.message);
+      warning = "Marcação guardada, mas a mensagem não foi enviada ao cliente";
+    }
 
     await logAgentActivity({
       action: "appointment_confirmed",
@@ -1265,7 +1333,8 @@ Esperamos você 💙`;
     });
 
     res.json({
-      success: true
+      success: true,
+      warning
     });
   } catch (error) {
     console.error("ERRO CONFIRMAR:", error.response?.data || error.message);
@@ -1517,7 +1586,7 @@ app.post("/api/follow-up", requireLead, async (req, res) => {
     const { phone } = req.body;
 
     const message =
-      "Oi 😊 Passando só para saber se ainda posso te ajudar com seu agendamento.";
+      "Olá 😊 Queria só saber se ainda posso ajudar com a tua marcação.";
 
     await sendWhatsAppMessage(phone, message);
     await saveMessage(phone, "assistant", message);

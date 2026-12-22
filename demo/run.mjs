@@ -25,6 +25,7 @@ http.createServer((req, res) => {
   req.on("data", (d) => (body += d));
   req.on("end", () => {
     if (req.method === "POST") {
+      if (table === "company_settings") db[table] = db[table].filter((r) => r.company_id !== JSON.parse(body).company_id);
       rows = [JSON.parse(body)].flat().map((r) => ({ id: next++, created_at: new Date().toISOString(), ...r }));
       db[table].push(...rows);
     }

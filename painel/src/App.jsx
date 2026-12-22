@@ -9,10 +9,9 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  PieChart,
-  Pie,
   Cell
 } from "recharts";
+import { Agenda, Definicoes, ConfirmarMarcacao, formatSlot } from "./Gestao.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
@@ -59,6 +58,9 @@ const STATUS_OPTIONS = [
   "Fechado",
   "Perdido"
 ];
+
+const STATUS_LABELS = { "Novo Lead": "Novo contacto", "Aguardando Confirmação": "A aguardar confirmação" };
+const statusLabel = (status) => STATUS_LABELS[status] || status;
 
 const COLORS = ["#8b5cf6", "#22c55e", "#3b82f6", "#f59e0b", "#ef4444"];
 
@@ -189,6 +191,8 @@ function App() {
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [socketConnected, setSocketConnected] = useState(false);
   const [toasts, setToasts] = useState([]);
+  const [view, setView] = useState("conversas");
+  const [confirming, setConfirming] = useState(null);
 
   const interactedRef = useRef(false);
   const lastMessageCountRef = useRef(0);
@@ -246,16 +250,10 @@ function App() {
   ).length;
 
   const statusData = STATUS_OPTIONS.map((status) => ({
-    name: status.replace("Aguardando Confirmação", "Confirmação"),
+    name: status.replace("Aguardando Confirmação", "Por confirmar"),
     total: visibleConversations.filter((item) => (item.status || "Novo Lead") === status).length
   }));
 
-  const revenueData = visibleAppointments
-    .map((item, index) => ({
-      name: item.customer_name || `#${index + 1}`,
-      value: Number(item.price || 0)
-    }))
-    .filter((item) => item.value > 0);
 
   function addToast(message) {
     const id = Date.now();
@@ -372,13 +370,13 @@ function App() {
       return;
     }
 
-    addToast(`Lead atribuído para ${agent.name}`);
+    addToast(`Contacto atribuído para ${agent.name}`);
     await loadConversations({ silent: true });
   }
 
   async function autoAssignAgent(phone) {
     if (!isAdmin(currentUser)) {
-      addToast("Apenas admin pode distribuir leads");
+      addToast("Apenas admin pode distribuir contactos");
       return;
     }
 
@@ -453,42 +451,15 @@ function App() {
     await loadConversations({ silent: true });
   }
 
-  async function confirmAppointment(conversation) {
-    const service = prompt("Serviço:", "Piercing") || "Serviço não informado";
-    const appointmentDate = prompt("Data e hora:", "25/05 15:00") || "";
-    const price = prompt("Valor do serviço em euro:", "50") || "0";
-
-    if (!appointmentDate) return;
-
-    const response = await authFetch(`${API_URL}/api/confirm-appointment`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        customer_name: conversation.customer_name || conversation.profile_name || "Cliente",
-        phone: conversation.phone,
-        service,
-        appointment_date: appointmentDate,
-        price
-      })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      alert(data.error || "Erro ao confirmar agendamento");
-      return;
-    }
-
-    addToast("Agendamento confirmado");
-    await loadAppointments();
-    await loadConversations({ silent: true });
+  function confirmAppointment(conversation) {
+    setConfirming(conversation);
   }
 
   async function handleDragEnd(result) {
     if (!result.destination) return;
 
     await updateStatus(result.draggableId, result.destination.droppableId);
-    addToast("Lead movido");
+    addToast("Contacto movido");
   }
 
   async function login(e) {
@@ -529,7 +500,7 @@ function App() {
       setPassword("");
       setSession(userSession);
     } catch (error) {
-      alert("Erro ao fazer login. Verifique se o backend foi atualizado no Railway.");
+      alert("Não foi possível entrar. Confirma que o servidor está ligado.");
       console.error(error);
     } finally {
       setLoginLoading(false);
@@ -571,7 +542,7 @@ function App() {
         "Notification" in window &&
         Notification.permission === "granted"
       ) {
-        new Notification("Novo lead no WhatsApp", {
+        new Notification("Novo contacto no WhatsApp", {
           body: messageText
         });
       }
@@ -649,7 +620,7 @@ function App() {
 
           <input
             className="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl mb-4 outline-none"
-            placeholder="Senha"
+            placeholder="Palavra-passe"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -661,14 +632,14 @@ function App() {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
-            Lembrar acesso
+            Lembrar o email
           </label>
 
           {mustChange && (
             <input
               type="password"
-              aria-label="Nova senha"
-              placeholder="Nova senha (mínimo 8 caracteres)"
+              aria-label="Nova palavra-passe"
+              placeholder="Nova palavra-passe (mínimo 8 caracteres)"
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -680,7 +651,7 @@ function App() {
             disabled={loginLoading}
             className="w-full bg-white text-black p-3 rounded-xl font-bold disabled:opacity-50"
           >
-            {loginLoading ? "Entrando..." : "Entrar"}
+            {loginLoading ? "A entrar..." : "Entrar"}
           </button>
         </form>
       </div>
@@ -717,7 +688,7 @@ function App() {
                 }`}
               />
               <p className="text-xs text-zinc-500">
-                {socketConnected ? "Realtime ativo" : "Reconectando"}
+                {socketConnected ? "Em tempo real" : "A ligar de novo"}
               </p>
             </div>
           </div>
@@ -730,19 +701,57 @@ function App() {
           </button>
         </div>
 
+        <nav className="flex gap-2 mb-5" aria-label="Secções">
+          {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "Preços e horário"]] : [])].map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setView(id)}
+              aria-current={view === id ? "page" : undefined}
+              className={`rounded-xl px-4 py-2 text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {view === "agenda" && (
+          <>
+            <Agenda api={authFetch} baseUrl={API_URL} appointments={visibleAppointments} />
+            <Appointments appointments={visibleAppointments} />
+          </>
+        )}
+        {view === "definicoes" && (
+          <Definicoes api={authFetch} baseUrl={API_URL} onSaved={() => addToast("Preços e horário guardados")} />
+        )}
+        {confirming && (
+          <ConfirmarMarcacao
+            api={authFetch}
+            baseUrl={API_URL}
+            conversation={confirming}
+            onClose={() => setConfirming(null)}
+            onDone={(message) => {
+              setConfirming(null);
+              addToast(message);
+              loadAppointments();
+              loadConversations({ silent: true });
+            }}
+          />
+        )}
+
+        <div hidden={view !== "conversas"}>
         <AgentBar agents={agents} onlineAgents={onlineAgents} />
 
         <div className="mb-5 grid grid-cols-1 lg:grid-cols-[1fr_210px] gap-3">
           <input
             type="text"
-            placeholder="Buscar lead por nome, telefone, observação ou mensagem..."
+            placeholder="Procurar por nome, telefone, observação ou mensagem..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-[#0b1023] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
           />
 
           <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl px-4 py-3 text-sm flex justify-between items-center">
-            <span className="text-zinc-400">Leads visíveis</span>
+            <span className="text-zinc-400">Contactos ativos</span>
             <strong>{activeLeads}</strong>
           </div>
         </div>
@@ -793,14 +802,14 @@ function App() {
 
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-          <FinanceCard title="Faturamento" value={formatMoney(totalRevenue)} subtitle="Total confirmado" />
-          <FinanceCard title="Agendamentos" value={visibleAppointments.length} subtitle="Agenda visível" />
+          <FinanceCard title="Faturação" value={formatMoney(totalRevenue)} subtitle="Total confirmado" />
+          <FinanceCard title="Marcações" value={visibleAppointments.length} subtitle="Confirmadas" />
           <FinanceCard title="Ticket Médio" value={formatMoney(averageTicket)} subtitle="Média por cliente" />
-          <FinanceCard title="Fechados" value={closedLeads} subtitle="Leads ganhos" />
+          <FinanceCard title="Fechados" value={closedLeads} subtitle="Contactos ganhos" />
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-5">
-          <ChartBox title="Leads por Status">
+        <div className="mb-5">
+          <ChartBox title="Contactos por estado">
             <ResponsiveContainer width="100%" height={210}>
               <BarChart data={statusData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#222" />
@@ -816,27 +825,9 @@ function App() {
             </ResponsiveContainer>
           </ChartBox>
 
-          <ChartBox title="Faturamento">
-            {revenueData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={210}>
-                <PieChart>
-                  <Pie data={revenueData} dataKey="value" nameKey="name" outerRadius={88} innerRadius={42}>
-                    {revenueData.map((entry, index) => (
-                      <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<ChartTooltip />} />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-[210px] flex items-center justify-center text-zinc-500 text-sm">
-                Nenhum faturamento registrado ainda
-              </div>
-            )}
-          </ChartBox>
         </div>
 
-        <Appointments appointments={visibleAppointments} />
+        </div>
       </div>
     </div>
   );
@@ -847,8 +838,8 @@ function AgentBar({ agents, onlineAgents }) {
     <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl p-4 mb-5">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <p className="text-sm font-bold">Equipe de atendimento</p>
-          <p className="text-xs text-zinc-500">Admin vê tudo. Atendentes veem apenas seus leads.</p>
+          <p className="text-sm font-bold">Equipa de atendimento</p>
+          <p className="text-xs text-zinc-500">Admin vê tudo. Cada atendente vê só os seus contactos.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -919,7 +910,7 @@ function Column({
           }`}
         >
           <div className="flex justify-between items-center p-4 border-b border-white/10">
-            <h2 className="font-bold text-sm">{status}</h2>
+            <h2 className="font-bold text-sm">{statusLabel(status)}</h2>
             <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{filtered.length}</span>
           </div>
 
@@ -956,7 +947,7 @@ function Column({
 
                         <div className="flex items-center gap-2">
                           {typingUsers[conversation.phone] && (
-                            <span className="text-[10px] text-green-400 animate-pulse">digitando</span>
+                            <span className="text-[10px] text-green-400 animate-pulse">a escrever</span>
                           )}
 
                           <span className="bg-purple-500/20 text-purple-300 text-[10px] px-2 py-1 rounded-lg">
@@ -972,10 +963,6 @@ function Column({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <span className="text-[10px] px-2 py-1 rounded-full bg-red-500/20 text-red-300">
-                          🔴 {conversation.priority || "Quente"}
-                        </span>
-
                         <span className="text-[10px] px-2 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">
                           {conversation.assigned_to || "Admin"}
                         </span>
@@ -1018,7 +1005,7 @@ function Column({
                       >
                         {STATUS_OPTIONS.map((item) => (
                           <option key={item} value={item}>
-                            {item}
+                            {statusLabel(item)}
                           </option>
                         ))}
                       </select>
@@ -1069,10 +1056,10 @@ function LeadPanel({
             <span className="text-3xl">✨</span>
           </div>
 
-          <h2 className="font-black text-xl mb-2">Selecione um lead</h2>
+          <h2 className="font-black text-xl mb-2">Escolhe um contacto</h2>
 
           <p className="text-sm text-zinc-400 max-w-xs">
-            Clique em qualquer card para abrir histórico, IA, tags, responsável e atendimento completo.
+            Clica num cartão para ver a conversa e responder.
           </p>
         </div>
       </div>
@@ -1104,7 +1091,7 @@ async function startRecording() {
     setIsRecording(true);
   } catch (error) {
     console.error(error);
-    alert("Erro ao acessar microfone");
+    alert("Não foi possível aceder ao microfone");
   }
 }
 
@@ -1187,15 +1174,15 @@ async function handleFileUpload(event, phone) {
       : { error: await response.text() };
 
     if (!response.ok) {
-      alert(data.error || "Erro ao enviar mídia");
+      alert(data.error || "Não foi possível enviar o ficheiro");
       return;
     }
 
     event.target.value = "";
-    alert("Mídia enviada com sucesso");
+    alert("Ficheiro enviado");
   } catch (error) {
     console.error(error);
-    alert("Erro ao enviar mídia");
+    alert("Não foi possível enviar o ficheiro");
   }
 }
 
@@ -1251,15 +1238,14 @@ async function handleFileUpload(event, phone) {
               onClick={() => autoAssignAgent(conversation.phone)}
               className="bg-blue-500/10 border border-blue-500/20 text-blue-300 rounded-xl py-2 text-xs"
             >
-              Auto distribuir
+              Distribuir automaticamente
             </button>
           )}
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
-        <div className="grid grid-cols-2 gap-2 mb-3">
-          <InfoBox label="Prioridade" value={`🔴 ${conversation.priority || "Quente"}`} />
+        <div className="mb-3">
           <InfoBox label="Não lidas" value={conversation.unread_count || 0} />
         </div>
 
@@ -1272,7 +1258,7 @@ async function handleFileUpload(event, phone) {
           >
             {STATUS_OPTIONS.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {statusLabel(item)}
               </option>
             ))}
           </select>
@@ -1282,7 +1268,7 @@ async function handleFileUpload(event, phone) {
               onClick={() => confirmAppointment(conversation)}
               className="w-full mt-2 bg-green-500/10 border border-green-500/20 text-green-300 rounded-xl py-2 text-xs"
             >
-              Confirmar agendamento
+              Confirmar marcação
             </button>
           )}
         </div>
@@ -1290,7 +1276,7 @@ async function handleFileUpload(event, phone) {
         <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
           <div className="flex items-center justify-between mb-2">
             <p className="text-[10px] text-zinc-400">Atendente responsável</p>
-            {!admin && <span className="text-[10px] text-zinc-500">Somente admin altera</span>}
+            {!admin && <span className="text-[10px] text-zinc-500">Só o admin altera</span>}
           </div>
 
           {admin ? (
@@ -1299,7 +1285,7 @@ async function handleFileUpload(event, phone) {
               value={conversation.assigned_to_email || ""}
               onChange={(e) => assignAgent(conversation.phone, e.target.value)}
             >
-              <option value="">Selecionar atendente</option>
+              <option value="">Escolher atendente</option>
               {agents.map((agent) => {
                 const online = isAgentOnline(agent, onlineAgents);
 
@@ -1348,7 +1334,7 @@ async function handleFileUpload(event, phone) {
         )}
 
         <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
-          <p className="text-[10px] text-zinc-400 mb-2">Dados do lead</p>
+          <p className="text-[10px] text-zinc-400 mb-2">Dados do contacto</p>
 
           <input
             className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 mb-2 text-xs"
@@ -1380,14 +1366,14 @@ async function handleFileUpload(event, phone) {
           <p className="text-[10px] text-zinc-400 mb-2">Timeline</p>
 
           <div className="space-y-1">
-            <p className="text-[10px] text-zinc-300">✅ Lead criado</p>
+            <p className="text-[10px] text-zinc-300">✅ Contacto criado</p>
             <p className="text-[10px] text-zinc-300">💬 Cliente respondeu</p>
             <p className="text-[10px] text-zinc-300">🤖 IA respondeu</p>
             {conversation.assigned_to && (
               <p className="text-[10px] text-blue-300">👤 Atribuído para {conversation.assigned_to}</p>
             )}
             {conversation.status === "Fechado" && (
-              <p className="text-[10px] text-green-400">💰 Lead fechado</p>
+              <p className="text-[10px] text-green-400">💰 Contacto fechado</p>
             )}
           </div>
         </div>
@@ -1399,7 +1385,7 @@ async function handleFileUpload(event, phone) {
           <div className="flex justify-between items-center mb-3">
             <p className="text-[10px] text-zinc-400">Histórico completo</p>
             {typingUsers[conversation.phone] && (
-              <p className="text-[10px] text-green-400 italic animate-pulse">digitando...</p>
+              <p className="text-[10px] text-green-400 italic animate-pulse">a escrever...</p>
             )}
           </div>
 
@@ -1435,17 +1421,20 @@ async function handleFileUpload(event, phone) {
 </div>
 
         <div className="mb-3">
+          <label className="block cursor-pointer rounded-xl border border-white/10 px-3 py-2 text-xs text-center mb-2">
+          Escolher ficheiro
           <input
             type="file"
+            className="sr-only"
             onChange={(event) => handleFileUpload(event, conversation.phone)}
-            className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-blue-500/20 file:px-3 file:py-2 file:text-blue-300"
           />
+        </label>
         </div>
 
         <div className="flex gap-2">
           <input
             className="flex-1 bg-[#0b1023] border border-white/10 rounded-xl p-3 text-xs"
-            placeholder="Digite uma resposta..."
+            placeholder="Escreve uma resposta..."
             value={replyMessage[conversation.phone] || ""}
             onChange={(e) =>
               setReplyMessage((prev) => ({
@@ -1497,7 +1486,7 @@ function MessageBubble({ msg }) {
       <p>{msg.content}</p>
 
       {msg.type === "image" && msg.media_url && (
-        <img src={mediaUrl(msg.media_url)} className="mt-2 rounded-xl" alt="Mídia" />
+        <img src={mediaUrl(msg.media_url)} className="mt-2 rounded-xl" alt="Imagem recebida" />
       )}
 
       {msg.type === "audio" && msg.media_url && (
@@ -1543,7 +1532,7 @@ function Appointments({ appointments }) {
   return (
     <div className="mt-5 bg-[#0b1023] border border-zinc-800 rounded-2xl p-4">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="font-bold">Agendamentos</h2>
+        <h2 className="font-bold">Todas as marcações</h2>
         <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{appointments.length}</span>
       </div>
 
@@ -1553,7 +1542,7 @@ function Appointments({ appointments }) {
             <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>
             <p className="text-xs text-zinc-400">{item.phone}</p>
             <p className="text-xs mt-2">{item.service}</p>
-            <p className="text-xs text-green-400">{item.appointment_date}</p>
+            <p className="text-xs text-green-400">{formatSlot(item.appointment_date)}</p>
             <p className="text-xs text-emerald-400 font-bold">{formatMoney(item.price)}</p>
           </div>
         ))}
@@ -1570,7 +1559,7 @@ function ToastArea({ toasts }) {
           key={toast.id}
           className="bg-[#0b1023] border border-zinc-700 rounded-2xl px-5 py-4 shadow-2xl"
         >
-          <p className="font-bold text-sm">Luna AI</p>
+          <p className="font-bold text-sm">Aviso</p>
           <p className="text-zinc-300 text-sm">{toast.message}</p>
         </div>
       ))}
