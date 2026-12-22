@@ -1120,6 +1120,9 @@ ${JSON.stringify(history)}
 Cliente:
 ${userText}
 `
+    }).catch((e) => {
+      console.error("ERRO IA:", e.message);
+      return {}; // sem IA, segue a resposta de reserva
     });
 
     let reply =
@@ -1154,8 +1157,8 @@ Vou verificar disponibilidade 💙`;
 
     await sendWhatsAppMessage(from, reply);
 
-    await generateSummary(from);
-    await generateSuggestion(from);
+    await generateSummary(from).catch((e) => console.error("ERRO IA:", e.message));
+    await generateSuggestion(from).catch((e) => console.error("ERRO IA:", e.message));
 
     emitRealtime("typing", {
       phone: from,
@@ -1321,8 +1324,8 @@ app.post("/api/send-message", requireLead, async (req, res) => {
       }
     });
 
-    await generateSummary(phone);
-    await generateSuggestion(phone);
+    await generateSummary(phone).catch((e) => console.error("ERRO IA:", e.message));
+    await generateSuggestion(phone).catch((e) => console.error("ERRO IA:", e.message));
 
     res.json({
       success: true
