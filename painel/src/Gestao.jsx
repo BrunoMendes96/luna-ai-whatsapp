@@ -5,11 +5,24 @@ const card = "entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4";
 const field = "bg-[var(--bg)] border border-white/10 rounded-xl p-2.5 text-sm w-full";
 const primary = "bg-purple-500 text-[rgb(var(--on-accent))] font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
 
-const DURACOES = [30, 60, 90, 120, 180, 240, 300, 360, 480];
 const tempo = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
 const euros = (v) => Number(v).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
 const comVirgula = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ","));
 const PRECO = "\\d+([.,]\\d{1,2})?";
+
+// Duração escrita à mão: qualquer combinação de horas e minutos.
+function Duracao({ value, onChange }) {
+  const h = Math.floor(value / 60);
+  const m = value % 60;
+  const num = (e) => Math.max(0, Math.floor(Number(e.target.value)) || 0);
+  return (
+    <fieldset className="grid grid-cols-2 gap-2 mb-2 text-zinc-400">
+      <legend className="text-sm">Duração</legend>
+      <label className="flex items-center gap-2"><input type="number" min="0" max="12" className={field} value={h} onChange={(e) => onChange(num(e) * 60 + m)} />h</label>
+      <label className="flex items-center gap-2"><input type="number" min="0" max="59" className={field} value={m} onChange={(e) => onChange(h * 60 + Math.min(59, num(e)))} />min</label>
+    </fieldset>
+  );
+}
 
 const today = () => new Date().toLocaleDateString("sv-SE");
 
@@ -155,11 +168,12 @@ export function Definicoes({ api, baseUrl, onSaved }) {
             );
           })}
         </div>
-        <div className="grid grid-cols-3 gap-2 mb-3 text-sm text-zinc-400">
-          <label>Abre<input type="time" className={field} value={form.horario.abre} onChange={(e) => horario({ abre: e.target.value })} /></label>
-          <label>Fecha<input type="time" className={field} value={form.horario.fecha} onChange={(e) => horario({ fecha: e.target.value })} /></label>
-          <label>Quanto demora uma marcação normal, em minutos (a agenda divide o dia em horários deste tamanho)<input type="number" min="15" max="240" step="15" className={field} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
+        <div className="grid grid-cols-3 gap-2 items-end text-sm text-zinc-400">
+          <label>Abre<input type="time" className={`${field} h-11`} value={form.horario.abre} onChange={(e) => horario({ abre: e.target.value })} /></label>
+          <label>Fecha<input type="time" className={`${field} h-11`} value={form.horario.fecha} onChange={(e) => horario({ fecha: e.target.value })} /></label>
+          <label>Duração normal (min)<input type="number" min="15" max="240" className={`${field} h-11`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
         </div>
+        <p className="text-xs text-zinc-400 mt-1 mb-3">Duração normal: quanto demora um serviço. A agenda divide o dia em horários deste tamanho.</p>
         <label className="text-sm text-zinc-400 block mb-4">
           Morada
           <input className={field} value={form.morada} onChange={(e) => setForm({ ...form, morada: e.target.value })} />
@@ -308,7 +322,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const [error, setError] = useState("");
 
   const precos = settings.data?.precos || [];
-  const demora = Number(duracao) || settings.data?.horario.duracao || 60;
+  const demora = duracao === "" ? settings.data?.horario.duracao || 60 : Number(duracao);
   const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
   async function confirm(e) {
@@ -348,11 +362,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
           <input type="time" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required />
         </label>
         {ocupadas.length > 0 && <p className="text-xs text-zinc-400">Já ocupado neste dia: {ocupadas.join(", ")}</p>}
-        <label className="text-sm text-zinc-400 block">Quanto tempo demora
-          <select className={field} value={demora} onChange={(e) => setDuracao(e.target.value)}>
-            {[...new Set([...DURACOES, demora])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}
-          </select>
-        </label>
+        <Duracao value={demora} onChange={(v) => setDuracao(String(v))} />
         <label className="text-sm text-zinc-400 block">Valor (€)
           <input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={price} onChange={(e) => setPrice(e.target.value)} required />
         </label>
@@ -408,11 +418,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
           <label className="text-zinc-400">Dia<input type="date" className={field} value={form.date} onChange={change("date")} required /></label>
           <label className="text-zinc-400">Hora<input type="time" className={field} value={form.hora} onChange={change("hora")} required /></label>
         </div>
-        <label className="text-zinc-400 block mb-2">Duração
-          <select className={field} value={form.duration} onChange={change("duration")}>
-            {[...new Set([...DURACOES, Number(form.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}
-          </select>
-        </label>
+        <Duracao value={Number(form.duration)} onChange={(v) => setForm({ ...form, duration: v })} />
         <label className="text-zinc-400 block mb-2">Serviço<input className={field} maxLength={100} value={form.service} onChange={change("service")} required /></label>
         <label className="text-zinc-400 block mb-3">Valor em euros<input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={form.price} onChange={change("price")} required /></label>
         <p className="text-xs text-zinc-400 mb-3">O cliente não recebe mensagem automática: avisa-o se mudares a hora.</p>

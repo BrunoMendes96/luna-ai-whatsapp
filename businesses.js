@@ -107,7 +107,7 @@ export function problemaNaMarcacao(business, quando, duracao, appointments) {
   const [date, hora = ""] = String(quando).split(" ");
   const { dias, abre, fecha } = business.horario;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !HORA.test(hora)) return "Escolhe o dia e a hora";
-  if (!(duracao >= 15 && duracao <= 720)) return "A duração tem de ficar entre 15 minutos e 12 horas";
+  if (!(duracao >= 5 && duracao <= 720)) return "A duração tem de ficar entre 5 minutos e 12 horas";
   if (!dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay()) || isHoliday(date) || business.fechados?.includes(date)) return "Nesse dia estás fechado";
 
   const inicio = minutos(hora);
