@@ -1,6 +1,6 @@
 @tailwind base;
 
-:root { color-scheme: dark; --accent: 139 94 60; --accent-soft: 216 185 154; }
+:root { --bg: #14110f; --card: #1d1916; --card2: #27221d; color-scheme: dark; --accent: 139 94 60; --accent-soft: 216 185 154; }
 :root[data-theme="cobre"] { --accent: 160 86 40; --accent-soft: 240 180 138; }
 :root[data-theme="rosa"] { --accent: 188 52 108; --accent-soft: 246 167 196; }
 
