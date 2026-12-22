@@ -57,7 +57,7 @@ export function Agenda({ api, baseUrl, appointments }) {
         {data?.map((slot) => (
           <li key={slot.hora} className={`flex gap-4 rounded-xl border p-3 text-sm ${slot.livre ? "border-white/10" : "border-purple-500 bg-purple-500/10"}`}>
             <strong className="w-12">{slot.hora}</strong>
-            <span className={slot.livre ? "text-zinc-500" : ""}>
+            <span className={slot.livre ? "text-zinc-400" : ""}>
               {slot.livre ? "Livre" : `${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
             </span>
           </li>
@@ -100,8 +100,8 @@ export function Definicoes({ api, baseUrl, onSaved }) {
       <section className={card}>
         <h2 className="font-bold mb-3">Serviços e preços</h2>
         {form.precos.map(([nome, valor], i) => (
-          <div key={i} className="flex gap-2 mb-2">
-            <input aria-label="Serviço" className={field} value={nome} onChange={(e) => preco(i, 0, e.target.value)} required />
+          <div key={i} className="flex flex-wrap sm:flex-nowrap gap-2 mb-3 sm:mb-2">
+            <input aria-label="Serviço" className={`${field} basis-full sm:basis-auto`} value={nome} onChange={(e) => preco(i, 0, e.target.value)} required />
             <input aria-label="Preço em euros" inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={`${field} !w-24 text-right`} value={valor} onChange={(e) => preco(i, 1, e.target.value)} required />
             <span className="self-center text-zinc-400 text-sm">€</span>
             <button type="button" className="text-zinc-400 text-sm px-2" onClick={() => setForm({ ...form, precos: form.precos.filter((_, x) => x !== i) })}>
@@ -126,7 +126,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
             const on = form.horario.dias.includes(dia);
             return (
               <button key={nome} type="button" aria-pressed={on}
-                className={`rounded-lg px-3 py-2 text-sm border ${on ? "border-purple-500 bg-purple-500/20" : "border-white/10 text-zinc-500"}`}
+                className={`rounded-lg px-3 py-2 text-sm border ${on ? "border-purple-500 bg-purple-500/20" : "border-white/10 text-zinc-400"}`}
                 onClick={() => horario({ dias: on ? form.horario.dias.filter((d) => d !== dia) : [...form.horario.dias, dia] })}>
                 {nome}
               </button>
@@ -152,7 +152,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
           ))}
           <input type="date" aria-label="Adicionar dia fechado" className={field}
             onChange={(e) => e.target.value && setForm({ ...form, fechados: [...new Set([...form.fechados, e.target.value])].sort() })} />
-          <p className="text-xs text-zinc-500 mt-1">Os feriados nacionais já contam.</p>
+          <p className="text-xs text-zinc-400 mt-1">Os feriados nacionais já contam.</p>
         </div>
         <button className={primary}>Guardar alterações</button>
         <p role="status" className="text-sm mt-2">{message}</p>
@@ -248,7 +248,7 @@ export function Clientes({ api, baseUrl }) {
         {input("ramo", "O que faz (ex.: barbearia)")}
         {input("email", "Email para entrar", "email")}
         {input("password", "Palavra-passe provisória (8 ou mais)")}
-        <p className="text-xs text-zinc-500">No primeiro acesso, o cliente escolhe uma palavra-passe nova.</p>
+        <p className="text-xs text-zinc-400">No primeiro acesso, o cliente escolhe uma palavra-passe nova.</p>
         <button className={primary}>Criar conta</button>
         <p role="status" className="text-sm">{message}</p>
       </form>
@@ -324,7 +324,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         <label className="text-sm text-zinc-400 block">Começa às
           <input type="time" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required />
         </label>
-        {ocupadas.length > 0 && <p className="text-xs text-zinc-500">Já ocupado neste dia: {ocupadas.join(", ")}</p>}
+        {ocupadas.length > 0 && <p className="text-xs text-zinc-400">Já ocupado neste dia: {ocupadas.join(", ")}</p>}
         <label className="text-sm text-zinc-400 block">Quanto tempo demora
           <select className={field} value={demora} onChange={(e) => setDuracao(e.target.value)}>
             {[...new Set([...DURACOES, demora])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}

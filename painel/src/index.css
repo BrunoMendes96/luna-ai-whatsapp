@@ -1,9 +1,16 @@
 @tailwind base;
 
-:root { --accent: 139 92 246; --accent-soft: 196 181 253; }
-:root[data-theme="cobre"] { --accent: 194 112 61; --accent-soft: 240 180 138; }
-:root[data-theme="rosa"] { --accent: 214 76 128; --accent-soft: 246 167 196; }
+:root { color-scheme: dark; --accent: 124 58 237; --accent-soft: 196 181 253; }
+:root[data-theme="cobre"] { --accent: 160 86 40; --accent-soft: 240 180 138; }
+:root[data-theme="rosa"] { --accent: 188 52 108; --accent-soft: 246 167 196; }
 
 :focus-visible { outline: 2px solid rgb(var(--accent-soft)); outline-offset: 2px; }
+::selection { background: rgb(var(--accent)); color: #fff; }
+
+/* No telemóvel: 16px evita o zoom automático do iPhone; 44px acerta-se com o dedo. */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]), select, textarea { font-size: 16px !important; }
+  input:not([type="checkbox"]), select, button { min-height: 44px; }
+}
 @tailwind components;
 @tailwind utilities;

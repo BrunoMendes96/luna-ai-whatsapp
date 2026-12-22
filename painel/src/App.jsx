@@ -679,7 +679,7 @@ function App() {
               <p className="text-zinc-400 text-sm">
                 {currentUser?.name} • {currentUser?.email}
               </p>
-              <span className="text-zinc-700">•</span>
+              <span className="text-zinc-400">•</span>
               <p className="text-xs text-purple-300">
                 Perfil: {isAdmin(currentUser) ? "Admin" : "Atendente"}
               </p>
@@ -688,7 +688,7 @@ function App() {
                   socketConnected ? "bg-green-400" : "bg-red-400"
                 }`}
               />
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-400">
                 {socketConnected ? "Em tempo real" : "A ligar de novo"}
               </p>
             </div>
@@ -702,7 +702,7 @@ function App() {
           </button>
         </div>
 
-        <nav className="flex gap-2 mb-5" aria-label="Secções">
+        <nav className="flex flex-wrap gap-2 mb-5" aria-label="Secções">
           {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Empresas"]] : [])].map(([id, label]) => (
             <button
               key={id}
@@ -807,7 +807,7 @@ function App() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <FinanceCard title="Faturação" value={formatMoney(totalRevenue)} subtitle="Total confirmado" />
           <FinanceCard title="Marcações" value={visibleAppointments.length} subtitle="Confirmadas" />
-          <FinanceCard title="Ticket Médio" value={formatMoney(averageTicket)} subtitle="Média por cliente" />
+          <FinanceCard title="Valor médio" value={formatMoney(averageTicket)} subtitle="Média por cliente" />
           <FinanceCard title="Fechados" value={closedLeads} subtitle="Contactos ganhos" />
         </div>
 
@@ -842,7 +842,7 @@ function AgentBar({ agents, onlineAgents }) {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <p className="text-sm font-bold">Equipa de atendimento</p>
-          <p className="text-xs text-zinc-500">Admin vê tudo. Cada atendente vê só os seus contactos.</p>
+          <p className="text-xs text-zinc-400">Admin vê tudo. Cada atendente vê só os seus contactos.</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -856,7 +856,7 @@ function AgentBar({ agents, onlineAgents }) {
               >
                 <span className={`w-2 h-2 rounded-full ${online ? "bg-green-400" : "bg-zinc-500"}`} />
                 <span className="text-xs text-zinc-300">{agent.name}</span>
-                <span className="text-[10px] text-zinc-500">{online ? "online" : "offline"}</span>
+                <span className="text-xs text-zinc-400">{online ? "online" : "offline"}</span>
               </div>
             );
           })}
@@ -944,16 +944,16 @@ function Column({
 
                           <div className="min-w-0">
                             <p className="font-bold text-sm truncate">{getLeadName(conversation)}</p>
-                            <p className="text-[10px] text-zinc-400 truncate">{conversation.phone}</p>
+                            <p className="text-xs text-zinc-400 truncate">{conversation.phone}</p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2">
                           {typingUsers[conversation.phone] && (
-                            <span className="text-[10px] text-green-400 animate-pulse">a escrever</span>
+                            <span className="text-xs text-green-400 animate-pulse">a escrever</span>
                           )}
 
-                          <span className="bg-purple-500/20 text-purple-300 text-[10px] px-2 py-1 rounded-lg">
+                          <span className="bg-purple-500/20 text-purple-300 text-xs px-2 py-1 rounded-lg">
                             {conversation.unread_count || 0}
                           </span>
                         </div>
@@ -962,19 +962,19 @@ function Column({
                       <div className="mb-2">
                         <p className="text-xs text-zinc-400">Última mensagem</p>
                         <p className="text-xs truncate">{getLastMessage(conversation)}</p>
-                        <p className="text-[10px] text-zinc-500 mt-1">{getLastMessageTime(conversation)}</p>
+                        <p className="text-xs text-zinc-400 mt-1">{getLastMessageTime(conversation)}</p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <span className="text-[10px] px-2 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">
+                        <span className="text-xs px-2 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">
                           {conversation.assigned_to || "Admin"}
                         </span>
                       </div>
 
                       {conversation.summary && (
                         <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-2 mb-3">
-                          <p className="text-[10px] text-purple-300">Resumo da conversa</p>
-                          <p className="text-[11px] text-zinc-300 truncate">{conversation.summary}</p>
+                          <p className="text-xs text-purple-300">Resumo da conversa</p>
+                          <p className="text-xs text-zinc-300 truncate">{conversation.summary}</p>
                         </div>
                       )}
 
@@ -1202,11 +1202,11 @@ async function handleFileUpload(event, phone) {
 
               <div className="flex items-center gap-2 mt-1">
                 <span className={`w-2 h-2 rounded-full ${isOnline ? "bg-green-400" : "bg-zinc-500"}`} />
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-xs text-zinc-400">
                   {isOnline ? "Online agora" : "Offline"}
                 </span>
-                <span className="text-[10px] text-zinc-600">•</span>
-                <span className="text-[10px] text-zinc-400">
+                <span className="text-xs text-zinc-400">•</span>
+                <span className="text-xs text-zinc-400">
                   {formatDateTime(conversation.last_activity)}
                 </span>
               </div>
@@ -1253,7 +1253,7 @@ async function handleFileUpload(event, phone) {
         </div>
 
         <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
-          <p className="text-[10px] text-zinc-400 mb-2">Status</p>
+          <p className="text-xs text-zinc-400 mb-2">Estado</p>
           <select
             className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-3 text-xs"
             value={conversation.status || "Novo Lead"}
@@ -1278,8 +1278,8 @@ async function handleFileUpload(event, phone) {
 
         <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] text-zinc-400">Atendente responsável</p>
-            {!admin && <span className="text-[10px] text-zinc-500">Só o admin altera</span>}
+            <p className="text-xs text-zinc-400">Atendente responsável</p>
+            {!admin && <span className="text-xs text-zinc-400">Só o admin altera</span>}
           </div>
 
           {admin ? (
@@ -1305,21 +1305,21 @@ async function handleFileUpload(event, phone) {
             </div>
           )}
 
-          <p className="text-[10px] text-zinc-500 mt-2">
+          <p className="text-xs text-zinc-400 mt-2">
             Atual: {conversation.assigned_to || "Admin"}
           </p>
         </div>
 
         {conversation.summary && (
           <div className="bg-purple-500/10 border border-purple-500/20 rounded-2xl p-3 mb-3">
-            <p className="text-[10px] text-purple-300 mb-1">Resumo da conversa</p>
+            <p className="text-xs text-purple-300 mb-1">Resumo da conversa</p>
             <p className="text-xs text-zinc-300 leading-relaxed">{conversation.summary}</p>
           </div>
         )}
 
         {conversation.ai_suggestion && (
           <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-3 mb-3">
-            <p className="text-[10px] text-blue-300 mb-1">Sugestão de resposta</p>
+            <p className="text-xs text-blue-300 mb-1">Sugestão de resposta</p>
             <p className="text-xs text-zinc-300 leading-relaxed">{conversation.ai_suggestion}</p>
 
             <button
@@ -1337,7 +1337,7 @@ async function handleFileUpload(event, phone) {
         )}
 
         <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
-          <p className="text-[10px] text-zinc-400 mb-2">Dados do contacto</p>
+          <p className="text-xs text-zinc-400 mb-2">Dados do contacto</p>
 
           <input
             className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 mb-2 text-xs"
@@ -1359,7 +1359,7 @@ async function handleFileUpload(event, phone) {
 
           <input
             className="w-full bg-[#0b1023] border border-white/10 rounded-xl p-2 text-xs"
-            placeholder="Tags"
+            placeholder="Etiquetas"
             defaultValue={conversation.tags || ""}
             onBlur={(e) => updateTags(conversation.phone, e.target.value)}
           />
@@ -1370,9 +1370,9 @@ async function handleFileUpload(event, phone) {
           onClick={() => markAsRead(conversation.phone)}
         >
           <div className="flex justify-between items-center mb-3">
-            <p className="text-[10px] text-zinc-400">Histórico completo</p>
+            <p className="text-xs text-zinc-400">Histórico completo</p>
             {typingUsers[conversation.phone] && (
-              <p className="text-[10px] text-green-400 italic animate-pulse">a escrever...</p>
+              <p className="text-xs text-green-400 italic animate-pulse">a escrever...</p>
             )}
           </div>
 
@@ -1380,14 +1380,14 @@ async function handleFileUpload(event, phone) {
             {conversation.history?.length ? (
               conversation.history.map((msg, index) => <MessageBubble key={index} msg={msg} />)
             ) : (
-              <p className="text-xs text-zinc-500">Nenhuma mensagem ainda.</p>
+              <p className="text-xs text-zinc-400">Nenhuma mensagem ainda.</p>
             )}
           </div>
         </div>
       </div>
 
       <div className="p-4 border-t border-white/10 bg-[#050816]">
-        <p className="text-[10px] text-zinc-400 mb-2">Responder WhatsApp</p>
+        <p className="text-xs text-zinc-400 mb-2">Responder WhatsApp</p>
         <div className="flex gap-2 mt-2">
   <button
   onClick={() => {
@@ -1450,7 +1450,7 @@ async function handleFileUpload(event, phone) {
 function InfoBox({ label, value }) {
   return (
     <div className="bg-[#050816] border border-white/10 rounded-xl p-3">
-      <p className="text-[10px] text-zinc-400">{label}</p>
+      <p className="text-xs text-zinc-400">{label}</p>
       <p className="text-xs text-purple-300 font-bold mt-1">{value}</p>
     </div>
   );
@@ -1466,8 +1466,8 @@ function MessageBubble({ msg }) {
       }`}
     >
       <div className="flex justify-between mb-1">
-        <span className="text-[9px] text-zinc-400">{isClient ? "Cliente" : "Luna"}</span>
-        <span className="text-[9px] text-zinc-500">{formatTime(msg.created_at)}</span>
+        <span className="text-xs text-zinc-400">{isClient ? "Cliente" : "Luna"}</span>
+        <span className="text-xs text-zinc-400">{formatTime(msg.created_at)}</span>
       </div>
 
       <p>{msg.content}</p>
@@ -1501,7 +1501,7 @@ function FinanceCard({ title, value, subtitle }) {
     <div className="bg-[#0b1023] border border-zinc-800 rounded-2xl p-4 shadow-xl">
       <p className="text-xs text-zinc-400">{title}</p>
       <p className="text-2xl font-black mt-2">{value}</p>
-      <p className="text-[10px] text-zinc-500 mt-2">{subtitle}</p>
+      <p className="text-xs text-zinc-400 mt-2">{subtitle}</p>
     </div>
   );
 }
