@@ -1080,6 +1080,10 @@ async function handleIncoming(value) {
     console.log("Webhook recebido");
 
     if (!message) {
+      // Só o código e o motivo: sem o número do cliente nos registos.
+      for (const { errors } of value?.statuses || []) {
+        if (errors) console.error("ERRO ENTREGA:", JSON.stringify(errors));
+      }
       return;
     }
 
