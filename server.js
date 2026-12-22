@@ -407,7 +407,7 @@ async function generateSummary(phone) {
   if (history.length < 4) return "";
 
   const response = await openai.responses.create({
-    model: "gpt-4.1-mini",
+    model: process.env.AI_MODEL || "gpt-4.1-mini",
     input: `
 Resuma esta conversa em 1 frase curta para CRM.
 
@@ -441,7 +441,7 @@ async function generateSuggestion(phone) {
   if (history.length < 2) return "";
 
   const response = await openai.responses.create({
-    model: "gpt-4.1-mini",
+    model: process.env.AI_MODEL || "gpt-4.1-mini",
     input: `
 Você é uma atendente profissional da Luna Studio.
 
@@ -1103,7 +1103,7 @@ app.post("/webhook", async (req, res) => {
     const history = await getHistory(from);
 
     const response = await openai.responses.create({
-      model: "gpt-4.1-mini",
+      model: process.env.AI_MODEL || "gpt-4.1-mini",
       input: `
 Você é uma atendente da Luna Studio.
 
