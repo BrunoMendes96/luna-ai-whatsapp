@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: luna-ai-whatsapp
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: correcoes-seguranca
+    buildCommand: npm ci && npm ci --prefix painel --include=dev && npm run build --prefix painel
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: SUPABASE_URL
+        value: https://waxogmzjxbzmkdzklqpz.supabase.co
+      - key: OPENAI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_MODEL
+        value: openai/gpt-oss-20b
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false

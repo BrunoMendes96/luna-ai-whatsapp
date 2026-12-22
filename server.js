@@ -199,6 +199,15 @@ function emitRealtime(event, data) {
   io.to(room("agent")).emit(event, {});
 }
 
+// O painel compilado é servido pelo mesmo endereço do servidor.
+app.use(express.static("painel/dist"));
+
+// Um vigia externo chama isto para o alojamento grátis e o Supabase não adormecerem.
+app.get("/health", async (req, res) => {
+  const { error } = await supabase.from("crm_agents").select("id").limit(1);
+  res.sendStatus(error ? 503 : 200);
+});
+
 app.get("/", (req, res) => {
   res.send("Luna AI Enterprise online");
 });
@@ -1058,8 +1067,9 @@ app.post("/webhook", async (req, res) => {
   const numberId = value?.metadata?.phone_number_id;
   const company = Object.keys(businesses).find((id) => businesses[id].phoneNumberId === numberId && numberId);
 
-  await tenant.run(company || "default_company", () => handleIncoming(value));
+  // Responde já: se a Meta esperar pela IA, volta a enviar a mesma mensagem.
   res.sendStatus(200);
+  await tenant.run(company || "default_company", () => handleIncoming(value));
 });
 
 async function handleIncoming(value) {

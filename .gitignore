@@ -3,3 +3,6 @@ node_modules
 painel/node_modules
 painel/.env
 /generated/prisma
+
+uploads/
+painel/dist/

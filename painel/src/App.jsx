@@ -13,7 +13,8 @@ import {
 } from "recharts";
 import { Agenda, Definicoes, ConfirmarMarcacao, formatSlot } from "./Gestao.jsx";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API_URL = import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://localhost:3000" : window.location.origin);
 
 // Versões antigas guardavam a senha no navegador.
 localStorage.removeItem("saved_password");
