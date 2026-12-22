@@ -11,14 +11,17 @@
   p.user{align-self:flex-end;background:#d9fdd3}
   form{display:flex;gap:8px;padding:12px}
   input{flex:1;min-width:0}
-  button{background:#0f5c4d;color:#fff;border:0}
+  button,.file{background:#0f5c4d;color:#fff;border:0;border-radius:8px;padding:10px;cursor:pointer}
+  .file input{position:absolute;opacity:0;width:1px}
+  .file:focus-within{outline:2px solid #1f2a24}
+  form{flex-wrap:wrap}
 </style>
 <header>
   <label for="c">Estás a falar, como cliente, com</label>
   <select id="c"><option value="demo_piercing">Agulha &amp; Aço (piercing)</option><option value="demo_estetica">Pétala Estética</option></select>
 </header>
 <main id="m" aria-live="polite"></main>
-<form id="f"><input id="t" placeholder="Escreve como se fosses o cliente" aria-label="Mensagem" autocomplete="off" required><button>Enviar</button></form>
+<form id="f"><input id="t" placeholder="Escreve como se fosses o cliente" aria-label="Mensagem" autocomplete="off" required><button>Enviar</button><label class="file">Foto<input id="p" type="file" accept="image/*"></label><button type="button" id="r">Gravar áudio</button></form>
 <script>
   async function load() {
     const rows = await (await fetch("/simulador/historico?company=" + c.value)).json();
@@ -32,6 +35,36 @@
     m.append(Object.assign(document.createElement("p"), { className: "user", textContent: text }));
     await fetch("/simulador/mensagem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: c.value, text }) });
     load();
+  };
+  async function sendFile(blob, name, label) {
+    const data = new FormData();
+    data.append("company", c.value);
+    data.append("file", blob, name);
+    m.append(Object.assign(document.createElement("p"), { className: "user", textContent: label }));
+    const response = await fetch("/simulador/ficheiro", { method: "POST", body: data });
+    if (!response.ok) alert((await response.json()).error);
+    load();
+  }
+  p.onchange = () => { if (p.files[0]) sendFile(p.files[0], p.files[0].name, "A enviar foto..."); p.value = ""; };
+
+  let recorder;
+  r.onclick = async () => {
+    if (recorder?.state === "recording") return recorder.stop();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        r.textContent = "Gravar áudio";
+        sendFile(new Blob(chunks, { type: "audio/webm" }), "audio.webm", "A enviar áudio...");
+      };
+      recorder.start();
+      r.textContent = "Parar e enviar";
+    } catch {
+      alert("Não consegui usar o microfone. Autoriza-o no navegador.");
+    }
   };
   c.onchange = load;
   load();

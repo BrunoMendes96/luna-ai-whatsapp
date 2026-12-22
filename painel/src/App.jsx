@@ -404,7 +404,7 @@ function App() {
       body: JSON.stringify({ phone })
     });
 
-    addToast("Sugestão IA gerada");
+    addToast("Sugestão pronta");
     await loadConversations({ silent: true });
   }
 
@@ -970,7 +970,7 @@ function Column({
 
                       {conversation.summary && (
                         <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-2 mb-3">
-                          <p className="text-[10px] text-purple-300">Resumo IA</p>
+                          <p className="text-[10px] text-purple-300">Resumo da conversa</p>
                           <p className="text-[11px] text-zinc-300 truncate">{conversation.summary}</p>
                         </div>
                       )}
@@ -993,7 +993,7 @@ function Column({
                           }}
                           className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-lg py-2 text-xs"
                         >
-                          IA
+                          Sugerir
                         </button>
                       </div>
 
@@ -1230,7 +1230,7 @@ async function handleFileUpload(event, phone) {
             onClick={() => generateSuggestion(conversation.phone)}
             className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
           >
-            Gerar IA
+            Sugerir resposta
           </button>
 
           {admin && (
@@ -1309,14 +1309,14 @@ async function handleFileUpload(event, phone) {
 
         {conversation.summary && (
           <div className="bg-purple-500/10 border border-purple-500/20 rounded-2xl p-3 mb-3">
-            <p className="text-[10px] text-purple-300 mb-1">Resumo IA</p>
+            <p className="text-[10px] text-purple-300 mb-1">Resumo da conversa</p>
             <p className="text-xs text-zinc-300 leading-relaxed">{conversation.summary}</p>
           </div>
         )}
 
         {conversation.ai_suggestion && (
           <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-3 mb-3">
-            <p className="text-[10px] text-blue-300 mb-1">Sugestão IA</p>
+            <p className="text-[10px] text-blue-300 mb-1">Sugestão de resposta</p>
             <p className="text-xs text-zinc-300 leading-relaxed">{conversation.ai_suggestion}</p>
 
             <button
@@ -1360,22 +1360,6 @@ async function handleFileUpload(event, phone) {
             defaultValue={conversation.tags || ""}
             onBlur={(e) => updateTags(conversation.phone, e.target.value)}
           />
-        </div>
-
-        <div className="bg-[#050816] border border-white/10 rounded-2xl p-3 mb-3">
-          <p className="text-[10px] text-zinc-400 mb-2">Timeline</p>
-
-          <div className="space-y-1">
-            <p className="text-[10px] text-zinc-300">✅ Contacto criado</p>
-            <p className="text-[10px] text-zinc-300">💬 Cliente respondeu</p>
-            <p className="text-[10px] text-zinc-300">🤖 IA respondeu</p>
-            {conversation.assigned_to && (
-              <p className="text-[10px] text-blue-300">👤 Atribuído para {conversation.assigned_to}</p>
-            )}
-            {conversation.status === "Fechado" && (
-              <p className="text-[10px] text-green-400">💰 Contacto fechado</p>
-            )}
-          </div>
         </div>
 
         <div

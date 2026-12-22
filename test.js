@@ -2,7 +2,7 @@ import assert from "assert";
 import crypto from "crypto";
 import { detectAppointment } from "./appointment.js";
 import * as auth from "./auth.js";
-import { mergeSettings, slotsFor, cleanSettings } from "./businesses.js";
+import { mergeSettings, slotsFor, cleanSettings, isHoliday, normalizeWhen } from "./businesses.js";
 
 assert.equal(detectAppointment("Quero piercing dia 5 às 15h").service, "Piercing");
 assert.ok(detectAppointment("pode marcar 25/05 as 15"));
@@ -32,11 +32,19 @@ assert.ok(auth.isWeak(undefined));
 assert.equal(auth.isWeak("uma-senha-longa"), false);
 
 const loja = mergeSettings("demo_piercing");
-const vagas = slotsFor(loja, "2030-01-01", [{ confirmed: true, appointment_date: "2030-01-01 11:00" }]);
+const vagas = slotsFor(loja, "2030-01-08", [{ confirmed: true, appointment_date: "2030-01-08 11:00" }]);
 assert.equal(vagas[0].livre, false);
 assert.equal(vagas[1].livre, true);
 assert.equal(slotsFor(loja, "2029-12-31", []).length, 0); // segunda: fechado
 assert.throws(() => cleanSettings({ horario: { dias: [1], abre: "19:00", fecha: "09:00", duracao: 60 } }));
 assert.throws(() => cleanSettings({ horario: loja.horario, precos: [["", 5]] }));
+
+assert.equal(isHoliday("2026-12-25"), true);
+assert.equal(isHoliday("2027-03-26"), true); // Sexta-feira Santa
+assert.equal(isHoliday("2027-03-29"), false);
+assert.equal(normalizeWhen("28/12 15h", "2026-12-01"), "2026-12-28 15:00");
+assert.equal(normalizeWhen("3/1 às 9:30", "2026-12-01"), "2027-01-03 09:30");
+assert.equal(normalizeWhen("amanhã"), null);
+assert.equal(slotsFor(loja, "2030-01-02", [{ confirmed: true, appointment_date: "2/1 11h15", created_at: "2029-12-30" }])[0].livre, false);
 
 console.log("OK");

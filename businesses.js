@@ -39,25 +39,40 @@ export const businesses = {
 
 export const businessFor = (id) => businesses[id] || businesses.default_company;
 
-export function replyPrompt(b, history, vagas = []) {
+export function replyPrompt(b, history, vagas = [], hoje = new Date()) {
   const precos = b.precos.length
     ? b.precos.map(([nome, valor]) => `- ${nome}: ${valor} €`).join("\n")
     : "- sob avaliação (não indiques valores)";
 
-  return `És a atendente de WhatsApp da ${b.nome} (${b.ramo}).
+  const fechado = [...Array(30).keys()]
+    .map((i) => new Date(hoje.getTime() + i * 86400000).toISOString().slice(0, 10))
+    .filter((d) => isHoliday(d) || b.fechados?.includes(d))
+    .map((d) => `${d.slice(8)}/${d.slice(5, 7)}${d.endsWith("12-25") ? " (Natal)" : d.endsWith("01-01") ? " (Ano Novo)" : ""}`);
+
+  return `És quem atende o WhatsApp da ${b.nome} (${b.ramo}).
+Hoje é ${DIAS[hoje.getDay()]}, ${hoje.getDate()}/${hoje.getMonth() + 1}.
 Morada: ${b.morada || "não informada"}
 Horário: ${b.horario.abre} às ${b.horario.fecha}, ${b.horario.dias.map((d) => DIAS[d]).join(", ")}
-Vagas livres:
+Fechado nestes dias: ${fechado.join(", ") || "nenhum feriado próximo"}
+Vagas livres nas próximas três semanas (dia que não aparece está fechado ou cheio; para datas mais à frente diz que vais confirmar):
 ${vagas.join("\n") || "não informadas"}
 Preços:
 ${precos}
 
+Como escrever (como uma pessoa da receção ao telemóvel):
+- Português de Portugal, tratando o cliente por "tu" só se ele o fizer; caso contrário usa a terceira pessoa sem "você".
+- Uma a três frases curtas. Sem listas, sem negritos, sem travessões.
+- Começa pela resposta. Não repitas o que o cliente disse e não digas "Claro!", "Ótima escolha" ou "Estou aqui para ajudar".
+- No máximo uma pergunta. Emoji só de vez em quando, nunca mais de um.
+- Ao propor horas, sugere só duas ou três, escritas numa frase.
+
 Regras:
-- Responde curto e natural, em português de Portugal.
-- No máximo uma pergunta por resposta.
 - Usa apenas os preços e informações acima; nunca inventes outros.
-- Podes propor só as vagas livres acima. Não confirmes marcações: a equipa confirma depois.
+- Fala de ti no feminino.
+- Não confirmes marcações. Quando o cliente escolher dia e hora, diz que ficou anotado e que já confirmas.
+- "[Áudio]" é o que o cliente disse num áudio; "[Foto]" é a descrição da fotografia que enviou. Responde ao conteúdo com naturalidade.
 - Dor intensa, pus, febre ou alergia: aconselha um profissional de saúde.
+- Se perguntarem se és uma pessoa ou um robô, diz que és a assistente virtual e que alguém da equipa pode responder.
 
 Conversa até agora (a última mensagem é a do cliente):
 ${history.map((m) => `${m.role === "user" ? "Cliente" : "Atendente"}: ${m.content}`).join("\n")}`;
@@ -75,11 +90,17 @@ export const mergeSettings = (id, saved) => ({ horario: HORARIO, morada: "", ...
 export function slotsFor(business, date, appointments) {
   const { dias, abre, fecha, duracao } = business.horario;
   if (!dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) return [];
+  if (isHoliday(date) || business.fechados?.includes(date)) return [];
+
+  const marcadas = appointments
+    .filter((a) => a.confirmed)
+    .map((a) => ({ a, quando: normalizeWhen(a.appointment_date, a.created_at) }))
+    .filter((x) => x.quando?.startsWith(date));
 
   const slots = [];
   for (let m = minutos(abre); m + duracao <= minutos(fecha); m += duracao) {
     const hora = `${doisDigitos(Math.floor(m / 60))}:${doisDigitos(m % 60)}`;
-    const marcacao = appointments.find((a) => a.confirmed && a.appointment_date === `${date} ${hora}`);
+    const marcacao = marcadas.find((x) => Math.abs(minutos(x.quando.slice(11)) - m) < duracao)?.a;
     slots.push({ hora, livre: !marcacao, marcacao });
   }
   return slots;
@@ -88,10 +109,10 @@ export function slotsFor(business, date, appointments) {
 // Próximos dias com vagas, para a IA propor horas que existem mesmo.
 export function nextFreeSlots(business, appointments, from = new Date()) {
   const lines = [];
-  for (let i = 1; i <= 14 && lines.length < 3; i++) {
+  for (let i = 1; i <= 21; i++) {
     const day = new Date(from.getTime() + i * 86400000);
     const date = day.toISOString().slice(0, 10);
-    const free = slotsFor(business, date, appointments).filter((s) => s.livre).slice(0, 6);
+    const free = slotsFor(business, date, appointments).filter((s) => s.livre);
     if (free.length) {
       lines.push(`${DIAS[day.getUTCDay()]} ${date.slice(8)}/${date.slice(5, 7)}: ${free.map((s) => s.hora).join(", ")}`);
     }
@@ -100,7 +121,7 @@ export function nextFreeSlots(business, appointments, from = new Date()) {
 }
 
 export function cleanSettings(body = {}) {
-  const { morada = "", horario = {}, precos = [] } = body;
+  const { morada = "", horario = {}, precos = [], fechados = [] } = body;
   const dias = [...new Set(horario.dias)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
   const duracao = Number(horario.duracao);
 
@@ -112,6 +133,7 @@ export function cleanSettings(body = {}) {
 
   return {
     morada: String(morada).slice(0, 200),
+    fechados: [...new Set(fechados)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(0, 100),
     horario: { dias, abre: horario.abre, fecha: horario.fecha, duracao },
     precos: precos.map(([nome, valor]) => {
       const n = String(nome || "").trim().slice(0, 80);
@@ -120,4 +142,34 @@ export function cleanSettings(body = {}) {
       return [n, v];
     })
   };
+}
+
+// Feriados nacionais de Portugal; os móveis contam-se a partir da Páscoa.
+export function isHoliday(date) {
+  const year = Number(date.slice(0, 4));
+  if (["01-01", "04-25", "05-01", "06-10", "08-15", "10-05", "11-01", "12-01", "12-08", "12-25"].includes(date.slice(5))) return true;
+
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const easter = Date.UTC(year, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+
+  return [-2, 0, 60].some((d) => new Date(easter + d * 86400000).toISOString().slice(0, 10) === date);
+}
+
+// Aceita "2026-12-28 15:00" e também o texto antigo, como "28/12 15h".
+export function normalizeWhen(text = "", createdAt) {
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(text)) return text;
+
+  const m = text.toLowerCase().match(/(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?\D+?(\d{1,2})(?:\s*(?:h|:)\s*(\d{2})?)?/);
+  if (!m) return null;
+
+  const [, day, month, year, hour, minute = "00"] = m;
+  const made = new Date(createdAt || Date.now());
+  const date = (y) => `${y}-${doisDigitos(month)}-${doisDigitos(day)}`;
+  let full = date(year ? (year.length === 2 ? `20${year}` : year) : made.getUTCFullYear());
+  if (!year && full < made.toISOString().slice(0, 10)) full = date(made.getUTCFullYear() + 1);
+
+  return `${full} ${doisDigitos(hour)}:${minute}`;
 }

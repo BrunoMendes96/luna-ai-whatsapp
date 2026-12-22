@@ -130,6 +130,18 @@ export function Definicoes({ api, baseUrl, onSaved }) {
           Morada
           <input className={field} value={form.morada} onChange={(e) => setForm({ ...form, morada: e.target.value })} />
         </label>
+        <div className="mb-4">
+          <p className="text-sm text-zinc-400 mb-1">Dias em que fechas (férias, feriado municipal)</p>
+          {form.fechados.map((dia) => (
+            <button key={dia} type="button" className="mr-2 mb-2 rounded-lg border border-white/10 px-3 py-1 text-sm"
+              aria-label={`Remover ${dia}`} onClick={() => setForm({ ...form, fechados: form.fechados.filter((d) => d !== dia) })}>
+              {dia.split("-").reverse().join("/")} ×
+            </button>
+          ))}
+          <input type="date" aria-label="Adicionar dia fechado" className={field}
+            onChange={(e) => e.target.value && setForm({ ...form, fechados: [...new Set([...form.fechados, e.target.value])].sort() })} />
+          <p className="text-xs text-zinc-500 mt-1">Os feriados nacionais já contam.</p>
+        </div>
         <button className={primary}>Guardar alterações</button>
         <p role="status" className="text-sm mt-2">{message}</p>
       </section>

@@ -12,7 +12,8 @@ import OpenAI from "openai";
 import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
-import { businesses, businessFor, replyPrompt, mergeSettings, slotsFor, nextFreeSlots, cleanSettings } from "./businesses.js";
+import { businesses, businessFor, replyPrompt, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen } from "./businesses.js";
+import { understandMedia } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
 import { detectAppointment } from "./appointment.js";
@@ -524,6 +525,21 @@ async function sendWhatsAppMessage(to, text) {
   );
 }
 
+// Na demonstração os ficheiros do simulador ficam em memória, em vez de virem da Meta.
+const simMedia = new Map();
+
+async function downloadMedia(mediaId) {
+  if (simMedia.has(mediaId)) return simMedia.get(mediaId);
+
+  const url = await getWhatsAppMediaUrl(mediaId);
+  const response = await axios.get(url, {
+    responseType: "arraybuffer",
+    maxContentLength: 16 * 1024 * 1024,
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` }
+  });
+  return { buffer: Buffer.from(response.data), mime: response.headers["content-type"] };
+}
+
 async function getWhatsAppMediaUrl(mediaId) {
   const response = await axios.get(
     `https://graph.facebook.com/v20.0/${mediaId}`,
@@ -558,27 +574,10 @@ app.get("/api/media/:mediaId", async (req, res) => {
       if (owner?.assigned_to_email !== req.user.email) return res.sendStatus(403);
     }
 
-    const mediaUrl = await getWhatsAppMediaUrl(mediaId);
+    const media = await downloadMedia(mediaId);
 
-    if (!mediaUrl) {
-      return res.status(404).json({
-        error: "Mídia não encontrada"
-      });
-    }
-
-    const mediaResponse = await axios.get(mediaUrl, {
-      responseType: "arraybuffer",
-      headers: {
-        Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`
-      }
-    });
-
-    res.setHeader(
-      "Content-Type",
-      mediaResponse.headers["content-type"] || "application/octet-stream"
-    );
-
-    res.send(mediaResponse.data);
+    res.setHeader("Content-Type", media.mime || "application/octet-stream");
+    res.send(media.buffer);
   } catch (error) {
     console.error("ERRO MEDIA:", error.response?.data || error.message);
 
@@ -1121,6 +1120,17 @@ async function handleIncoming(value) {
       return;
     }
 
+    if ((message.type === "audio" || message.type === "image") && mediaUrl) {
+      try {
+        const media = await downloadMedia(mediaUrl);
+        const content = await understandMedia(openai, message.type, media.buffer, mediaMimeType);
+        const caption = message.image?.caption ? ` ${message.image.caption}` : "";
+        if (content) userText = `[${message.type === "audio" ? "Áudio" : "Foto"}] ${content}${caption}`;
+      } catch (e) {
+        console.error("ERRO MEDIA IA:", e.message); // fica o aviso genérico
+      }
+    }
+
     emitRealtime("typing", {
       phone: from,
       typing: true
@@ -1150,7 +1160,7 @@ async function handleIncoming(value) {
       return {}; // sem IA, segue a resposta de reserva
     });
 
-    let reply =
+    const reply =
       response.output_text ||
       "Obrigada pela mensagem 😊 Vou verificar e já te respondo.";
 
@@ -1165,13 +1175,6 @@ async function handleIncoming(value) {
         })
         .eq("company_id", companyId())
         .eq("phone", from);
-
-      reply = [
-        "Perfeito 😊 Recebi o teu pedido:",
-        appointment.service !== "Serviço não informado" && `Serviço: ${appointment.service}`,
-        `Dia e hora: ${appointment.appointment_date}`,
-        "Vou verificar a disponibilidade e já te digo."
-      ].filter(Boolean).join("\n");
     }
 
     await saveMessage(from, "assistant", reply, {
@@ -1198,8 +1201,8 @@ async function handleIncoming(value) {
 
 app.get("/api/settings", async (req, res) => {
   try {
-    const { nome, morada, horario, precos } = await getBusiness();
-    res.json({ nome, morada, horario, precos });
+    const { nome, morada, horario, precos, fechados = [] } = await getBusiness();
+    res.json({ nome, morada, horario, precos, fechados });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -1257,7 +1260,6 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
       .from("appointments")
       .select("*")
       .eq("company_id", companyId())
-      .eq("appointment_date", appointment_date)
       .eq("confirmed", true);
 
     if (checkError) {
@@ -1266,7 +1268,8 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
       });
     }
 
-    if (existing && existing.length > 0) {
+    const wanted = normalizeWhen(appointment_date);
+    if (existing?.some((a) => normalizeWhen(a.appointment_date, a.created_at) === wanted)) {
             return res.status(400).json({
         error: "Essa hora já está ocupada. Escolhe outra."
       });
@@ -1624,6 +1627,22 @@ if (process.env.SIMULATE === "1") {
 
     await tenant.run(known(req.body.company), () => handleIncoming({
       messages: [{ id: crypto.randomUUID(), from: PHONE, type: "text", text: { body: text } }],
+      contacts: [{ profile: { name: "Cliente de teste" } }]
+    }));
+    res.json({ ok: true });
+  });
+
+  app.post("/simulador/ficheiro", upload.single("file"), async (req, res) => {
+    const { file } = req;
+    const type = file?.mimetype.startsWith("image/") ? "image" : file?.mimetype.startsWith("audio/") ? "audio" : null;
+    if (!type || file.size > 3 * 1024 * 1024) return res.status(400).json({ error: "Envia um áudio ou uma foto até 3 MB" });
+
+    const id = `sim${Date.now()}`;
+    simMedia.set(id, { buffer: await fs.promises.readFile(file.path), mime: file.mimetype });
+    await fs.promises.unlink(file.path);
+
+    await tenant.run(known(req.body.company), () => handleIncoming({
+      messages: [{ id: crypto.randomUUID(), from: PHONE, type, [type]: { id, mime_type: file.mimetype } }],
       contacts: [{ profile: { name: "Cliente de teste" } }]
     }));
     res.json({ ok: true });
