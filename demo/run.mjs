@@ -11,11 +11,35 @@ const db = {
   crm_agents: [
     agent("1", "demo_piercing", "Rita", "rita@agulha.test"),
     agent("2", "demo_estetica", "Carla", "carla@petala.test"),
-    agent("3", "default_company", "Dono", "dono@luna.test")
+    agent("3", "default_company", "Dono", "dono@luna.test"),
+    agent("4", "demo_barbearia", "Miguel", "miguel@barbearia.test")
   ],
   conversations: [], appointments: [], crm_agent_activity: []
 };
 let next = 1;
+
+// Conversas e marcações inventadas, para a demonstração da barbearia abrir já com vida (sem gastar IA).
+const hoje = new Date().toLocaleDateString("sv-SE");
+const amanha = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE");
+const ha = (min) => new Date(Date.now() - min * 60000).toISOString();
+
+function conversa(phone, customer_name, status, min, falas, unread = 0) {
+  falas.forEach(([role, content], i) => db.conversations.push({
+    id: next++, company_id: "demo_barbearia", phone, role, content, status, customer_name,
+    assigned_to: "Miguel", assigned_to_email: "miguel@barbearia.test", type: "text",
+    unread_count: i === falas.length - 1 ? unread : 0,
+    created_at: ha(min - i), last_activity: ha(min - i)
+  }));
+}
+
+conversa("351900000001", "João Pereira", "Novo Lead", 6, [["user", "Boa tarde! Quanto fica corte e barba?"], ["assistant", "Olá, João! Corte e barba fica 20 €. Queres marcar?"], ["user", "Quero. Têm vaga amanhã?"]], 1);
+conversa("351900000002", "Sofia Martins", "Aguardando Confirmação", 30, [["user", "Olá, queria cortar o cabelo ao meu filho na quinta às 17h"], ["assistant", "Olá, Sofia! O corte de criança fica 11 €. Vou confirmar a hora com a equipa."]]);
+conversa("351900000003", "Rui Alves", "Fechado", 180, [["user", "Posso ir amanhã às 10h?"], ["assistant", "Marcação confirmada 😊 Serviço: Corte de cabelo. Esperamos por ti!"]]);
+conversa("351900000004", "Marta Costa", "Em Atendimento", 90, [["user", "Fazem desenhos no cabelo?"], ["assistant", "Vou confirmar com a equipa e já te digo."]]);
+
+[["351900000003", "Rui Alves", "Corte de cabelo", `${amanha} 10:00`, 14, 30], ["351900000005", "Pedro Nunes", "Corte e barba", `${hoje} 11:00`, 20, 60], ["351900000006", "Inês Rocha", "Corte de criança", `${hoje} 15:30`, 11, 30]]
+  .forEach(([phone, customer_name, service, appointment_date, price, duration]) => db.appointments.push(
+    { id: next++, company_id: "demo_barbearia", phone, customer_name, service, appointment_date, price, duration, confirmed: true, created_at: ha(200) }));
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
