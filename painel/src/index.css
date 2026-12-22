@@ -4,6 +4,9 @@
 :root[data-theme="cobre"] { --accent: 160 86 40; --accent-soft: 240 180 138; }
 :root[data-theme="rosa"] { --accent: 188 52 108; --accent-soft: 246 167 196; }
 
+:root { --on-accent: 255 255 255; --ink: 255 255 255; --z300: 214 206 197; --z400: 179 169 158; --z500: 138 129 120; --z600: 107 99 91; --z700: 69 61 54; --z800: 52 46 40; --z900: 38 33 28; --ok: 172 188 148; --bad: 252 165 165; }
+/* Fundo branco: letras pretas. Fica depois das cores de empresa para as letras de destaque escurecerem. */
+:root[data-claro] { color-scheme: light; --accent-soft: var(--accent); --ink: 17 17 17; --z300: 63 58 54; --z400: 86 79 72; --z500: 115 107 100; --z600: 150 142 134; --z700: 205 199 192; --z800: 220 215 209; --z900: 238 234 230; --ok: 58 82 34; --bad: 185 28 28; }
 :focus-visible { outline: 2px solid rgb(var(--accent-soft)); outline-offset: 2px; }
 ::selection { background: rgb(var(--accent)); color: #fff; }
 

@@ -1,11 +1,11 @@
 import { useState } from "react";
 
-// Só combinações escuras, para as letras brancas continuarem sempre legíveis.
 const FUNDOS = {
   "Castanho escuro": ["#14110f", "#1d1916", "#27221d"],
   "Azul escuro": ["#050816", "#0b1023", "#111827"],
   Preto: ["#000000", "#101010", "#1a1a1a"],
-  Cinzento: ["#18181b", "#222226", "#2c2c31"]
+  Cinzento: ["#18181b", "#222226", "#2c2c31"],
+  Branco: ["#ffffff", "#f6f4f2", "#ece9e6"]
 };
 const CORES = {
   Castanho: ["139 94 60", "216 185 154"],
@@ -13,7 +13,9 @@ const CORES = {
   "Azul-petróleo": ["13 115 119", "125 211 207"],
   Rosa: ["188 52 108", "246 167 196"],
   Verde: ["77 117 66", "190 214 168"],
-  Cinzento: ["95 95 105", "214 214 220"]
+  Cinzento: ["95 95 105", "214 214 220"],
+  Branco: ["245 245 245", "255 255 255", "17 17 17"],
+  Preto: ["17 17 17", "17 17 17", "255 255 255"]
 };
 
 const ler = () => {
@@ -24,11 +26,23 @@ const ler = () => {
   }
 };
 
+// Letras e fundo nunca da mesma cor: escolher um ajusta o outro.
+function combinar(escolha, patch) {
+  const nova = { ...escolha, ...patch };
+  if (patch.cor === "Preto") nova.fundo = "Branco";
+  else if (patch.cor === "Branco" && nova.fundo === "Branco") nova.fundo = "Preto";
+  else if (patch.fundo === "Branco" && nova.cor === "Branco") nova.cor = "Preto";
+  else if (patch.fundo && patch.fundo !== "Branco" && nova.cor === "Preto") nova.cor = "Branco";
+  return nova;
+}
+
 function aplicar({ fundo, cor }) {
   const { style } = document.documentElement;
+  const claro = fundo === "Branco";
+  document.documentElement.toggleAttribute("data-claro", claro);
   const valores = [
     ["--bg", FUNDOS[fundo]?.[0]], ["--card", FUNDOS[fundo]?.[1]], ["--card2", FUNDOS[fundo]?.[2]],
-    ["--accent", CORES[cor]?.[0]], ["--accent-soft", CORES[cor]?.[1]]
+    ["--accent", CORES[cor]?.[0]], ["--accent-soft", CORES[cor]?.[claro ? 0 : 1]], ["--on-accent", CORES[cor]?.[2]]
   ];
   for (const [nome, valor] of valores) valor ? style.setProperty(nome, valor) : style.removeProperty(nome);
 }
@@ -40,7 +54,7 @@ export default function Aparencia() {
   const [escolha, setEscolha] = useState(ler);
 
   function mudar(patch) {
-    const nova = patch ? { ...escolha, ...patch } : {};
+    const nova = patch ? combinar(escolha, patch) : {};
     setEscolha(nova);
     localStorage.setItem("aparencia", JSON.stringify(nova));
     aplicar(nova);

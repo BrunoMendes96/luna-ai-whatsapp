@@ -166,7 +166,7 @@ function Avatar({ conversation }) {
   const firstLetter = getLeadName(conversation).charAt(0).toUpperCase();
 
   return (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-400 flex items-center justify-center text-sm font-bold border border-white/10">
+    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-400 text-[rgb(var(--on-accent))] flex items-center justify-center text-sm font-bold border border-white/10">
       {firstLetter}
     </div>
   );
@@ -617,7 +617,7 @@ function App() {
 
           <button
             disabled={loginLoading}
-            className="w-full bg-white text-black p-3 rounded-xl font-bold disabled:opacity-50"
+            className="w-full bg-white text-[var(--bg)] p-3 rounded-xl font-bold disabled:opacity-50"
           >
             {loginLoading ? "A entrar..." : "Entrar"}
           </button>
@@ -785,7 +785,7 @@ function App() {
           <ChartBox title="Contactos por estado">
             <ResponsiveContainer width="100%" height={210}>
               <BarChart data={statusData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#222" />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.25)" />
                 <XAxis dataKey="name" tick={{ fill: "#999", fontSize: 10 }} />
                 <YAxis tick={{ fill: "#999", fontSize: 10 }} />
                 <Tooltip content={<ChartTooltip />} />
@@ -1369,7 +1369,7 @@ async function handleFileUpload(event, phone) {
   }}
   className={`border px-4 py-2 rounded-xl text-xs font-bold ${
     isRecording
-      ? "bg-red-500 text-white border-red-400 animate-pulse"
+      ? "bg-red-500 text-[#fff] border-red-400 animate-pulse"
       : "bg-red-500/20 border-red-500/20 text-red-300"
   }`}
 >

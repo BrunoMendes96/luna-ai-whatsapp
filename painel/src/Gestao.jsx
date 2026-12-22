@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const card = "bg-[var(--card)] border border-zinc-800 rounded-2xl p-4";
 const field = "bg-[var(--bg)] border border-white/10 rounded-xl p-2.5 text-sm w-full";
-const primary = "bg-purple-500 text-white font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
+const primary = "bg-purple-500 text-[rgb(var(--on-accent))] font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
 
 const DURACOES = [30, 60, 90, 120, 180, 240, 300, 360, 480];
 const tempo = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
