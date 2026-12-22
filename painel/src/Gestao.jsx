@@ -59,7 +59,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit }) {
       {data && data.length === 0 && <p className="text-zinc-400 text-sm">Fechado neste dia.</p>}
       <ul className="space-y-2">
         {data?.map((slot, i) => (
-          <li key={slot.hora} className={`flex gap-4 rounded-xl border p-3 text-sm ${slot.livre ? "border-white/10" : "border-purple-500 bg-purple-500/10"}`}>
+          <li key={`${slot.hora}-${slot.marcacao?.id || ""}`} className={`flex gap-4 rounded-xl border px-3 text-sm ${slot.livre ? "py-1.5 border-white/10" : "py-3"} ${slot.livre ? "" : "border-purple-500 bg-purple-500/10"}`}>
             <strong className="w-12">{slot.hora}</strong>
             <span className={slot.livre ? "text-zinc-400" : ""}>
               {slot.livre ? "Livre" : `${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
@@ -384,8 +384,10 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
     setError("");
     try {
       const response = await post(api, `${baseUrl}/api/appointments/${marcacao.id}`, body, "PUT");
-      if (!response.ok) return setError((await response.json()).error);
-      onDone(message);
+      if (response.ok) return onDone(message);
+      const { error: aviso } = await response.json();
+      if (response.status === 409 && window.confirm(`${aviso.replace(/\.$/, "")}. Guardar mesmo assim?`)) return send({ ...body, forcar: true }, message);
+      setError(aviso);
     } catch {
       setError("Não foi possível guardar. Tenta outra vez.");
     } finally {

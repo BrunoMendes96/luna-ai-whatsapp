@@ -1585,8 +1585,12 @@ app.put("/api/appointments/:id", async (req, res) => {
     if (req.body.cancelar !== true) {
       const business = await getBusiness();
       const duration = Number(req.body.duration) || atual.duration || business.horario.duracao;
+      if (!/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(req.body.appointment_date) || !(duration >= 15 && duration <= 720)) {
+        return res.status(400).json({ error: "Escolhe o dia, a hora e a duração" });
+      }
+      // Fora do horário ou por cima de outra: avisa (409) e só guarda se a pessoa confirmar.
       const problema = problemaNaMarcacao(business, req.body.appointment_date, duration, todas.filter((a) => a !== atual));
-      if (problema) return res.status(400).json({ error: problema });
+      if (problema && req.body.forcar !== true) return res.status(409).json({ error: problema.replace(" Escolhe outra hora.", "") });
       patch = {
         appointment_date: req.body.appointment_date,
         duration,

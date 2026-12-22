@@ -122,8 +122,7 @@ export function problemaNaMarcacao(business, quando, duracao, appointments) {
 
 export function slotsFor(business, date, appointments) {
   const { dias, abre, fecha, duracao } = business.horario;
-  if (!dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) return [];
-  if (isHoliday(date) || business.fechados?.includes(date)) return [];
+  const fechado = !dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay()) || isHoliday(date) || business.fechados?.includes(date);
 
   const marcadas = appointments
     .filter((a) => a.confirmed)
@@ -131,12 +130,16 @@ export function slotsFor(business, date, appointments) {
     .filter((x) => x.quando?.startsWith(date));
 
   const slots = [];
-  for (let m = minutos(abre); m + duracao <= minutos(fecha); m += duracao) {
+  for (let m = minutos(abre); !fechado && m + duracao <= minutos(fecha); m += duracao) {
     const hora = `${doisDigitos(Math.floor(m / 60))}:${doisDigitos(m % 60)}`;
     const marcacao = marcadas.find((x) => cruza(m, duracao, minutos(x.quando.slice(11)), x.a.duration || duracao))?.a;
     slots.push({ hora, livre: !marcacao, marcacao });
   }
-  return slots;
+  // O dono pode marcar a qualquer hora: o que não cabe na grelha também tem de aparecer.
+  for (const { a, quando } of marcadas) {
+    if (!slots.some((s) => s.marcacao === a)) slots.push({ hora: quando.slice(11), livre: false, marcacao: a });
+  }
+  return slots.sort((x, y) => x.hora.localeCompare(y.hora));
 }
 
 // Próximos dias com vagas, para a IA propor horas que existem mesmo.

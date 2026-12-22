@@ -80,3 +80,8 @@ console.log("OK marcações");
 
 assert.equal(cleanSettings({ ...dia, whatsapp: "+351 912 345 678<x>" }).whatsapp, "+351 912 345 678");
 console.log("OK whatsapp");
+
+// fora do horário ou em dia fechado continua a aparecer na agenda
+assert.equal(slotsFor(loja, "2030-01-08", [{ confirmed: true, appointment_date: "2030-01-08 22:15" }]).at(-1).hora, "22:15");
+assert.equal(slotsFor(loja, "2029-12-31", [{ confirmed: true, appointment_date: "2029-12-31 10:00" }]).length, 1);
+console.log("OK hora livre");

@@ -51,7 +51,6 @@ const STATUS_OPTIONS = [
   "Perdido"
 ];
 
-const STATUS_COLORS = { "Novo Lead": "#d9713c", "Em Atendimento": "#c99a2e", "Aguardando Confirmação": "#9d5c93", Fechado: "#4c9160", Perdido: "#8a8178" };
 const STATUS_LABELS = { "Novo Lead": "Novo contacto", "Aguardando Confirmação": "A aguardar confirmação" };
 const statusLabel = (status) => STATUS_LABELS[status] || status;
 
@@ -767,17 +766,20 @@ function App() {
         <div className="mb-5">
           <div className="entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
             <h2 className="font-bold">Onde estão os teus contactos</h2>
-            <p className="text-xs text-zinc-400 mb-3">Quantas pessoas há em cada caixa de cima.</p>
-            <ul className="space-y-2">
-              {statusData.map((item, index) => (
-                <li key={item.name} className="flex items-center gap-3 text-sm">
-                  <span className="w-32 sm:w-48 shrink-0">{item.name}</span>
-                  <span aria-hidden="true" className="flex-1 h-2.5 rounded-full bg-[var(--bg)] overflow-hidden">
-                    <span className="block h-full rounded-full" style={{ width: `${(item.total / Math.max(1, ...statusData.map((x) => x.total))) * 100}%`, background: Object.values(STATUS_COLORS)[index] }} />
-                  </span>
-                  <strong className="w-6 text-right">{item.total}</strong>
-                </li>
-              ))}
+            <p className="text-xs text-zinc-400 mb-4">{visibleConversations.length} no total</p>
+            <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {statusData.map((item) => {
+                const parte = Math.round((item.total / Math.max(1, visibleConversations.length)) * 100);
+                return (
+                  <li key={item.name} className="flex flex-col items-center text-center gap-2 rounded-2xl bg-[var(--card2)] border border-white/10 p-4">
+                    <span className="anel" style={{ "--parte": `${parte}%` }}>
+                      <strong className="text-2xl">{item.total}</strong>
+                    </span>
+                    <span className="text-sm font-bold">{item.name}</span>
+                    <span className="text-xs text-zinc-400">{parte}% dos contactos</span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -831,7 +833,6 @@ function Column({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          style={{ "--st": STATUS_COLORS[status] }}
           className={`coluna shrink-0 w-[260px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[210px] border rounded-2xl overflow-hidden flex flex-col ${
             snapshot.isDraggingOver ? "border-purple-500 bg-purple-500/10" : "border-zinc-800"
           }`}
@@ -1417,7 +1418,7 @@ function FinanceCard({ title, value, subtitle }) {
   return (
     <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl p-4 shadow-xl">
       <p className="text-xs text-zinc-400">{title}</p>
-      <p className="text-2xl font-black mt-2">{value}</p>
+      <p className="text-3xl font-black mt-2 text-purple-300">{value}</p>
       <p className="text-xs text-zinc-400 mt-2">{subtitle}</p>
     </div>
   );
