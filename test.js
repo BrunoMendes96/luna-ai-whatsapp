@@ -77,3 +77,6 @@ const { detectAppointment: pede } = await import("./appointment.js");
 for (const texto of ["Posso ir amanhã às 10h?", "quinta às 17h", "sábado 15:30"]) assert.ok(pede(texto), texto);
 for (const texto of ["Têm vaga amanhã?", "são 2 às vezes"]) assert.equal(pede(texto), null, texto);
 console.log("OK marcações");
+
+assert.equal(cleanSettings({ ...dia, whatsapp: "+351 912 345 678<x>" }).whatsapp, "+351 912 345 678");
+console.log("OK whatsapp");

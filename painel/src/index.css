@@ -1,5 +1,8 @@
 @tailwind base;
 
+@font-face { font-family: "Hanken Grotesk"; src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "Hanken Grotesk"; src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0100-02AF, U+1E00-1EFF; }
+
 :root { --bg: #14110f; --card: #1d1916; --card2: #27221d; color-scheme: dark; --accent: 139 94 60; --accent-soft: 216 185 154; }
 :root[data-theme="cobre"] { --accent: 160 86 40; --accent-soft: 240 180 138; }
 :root[data-theme="rosa"] { --accent: 188 52 108; --accent-soft: 246 167 196; }
@@ -17,3 +20,28 @@
 }
 @tailwind components;
 @tailwind utilities;
+/* Movimento e cor. Usa opacity e translate (nunca transform) para não chocar com o arrastar dos cartões. */
+body { font-family: "Hanken Grotesk", system-ui, sans-serif; }
+@keyframes sobe { from { opacity: 0; translate: 0 14px; } }
+@keyframes lado { from { opacity: 0; translate: 24px 0; } }
+@keyframes pulso { 0% { box-shadow: 0 0 0 0 rgba(90, 160, 105, .55); } 80%, 100% { box-shadow: 0 0 0 8px rgba(90, 160, 105, 0); } }
+.entra { animation: sobe .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.entra-lado { animation: lado .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+.pulsa { animation: pulso 2.4s ease-out infinite; }
+button, nav button, select, input, textarea { transition: background-color .2s, border-color .2s, box-shadow .2s, filter .2s, translate .2s; }
+button:not(:disabled):hover { filter: brightness(1.12); translate: 0 -1px; }
+button:not(:disabled):active { translate: 0 1px; }
+
+.coluna { --st: #8a8178; background: color-mix(in srgb, var(--st) 9%, var(--card)); border-color: color-mix(in srgb, var(--st) 35%, transparent); animation: sobe .5s cubic-bezier(.2, .8, .2, 1) backwards; }
+.coluna:nth-child(2) { animation-delay: .06s; }
+.coluna:nth-child(3) { animation-delay: .12s; }
+.coluna:nth-child(4) { animation-delay: .18s; }
+.coluna:nth-child(5) { animation-delay: .24s; }
+.ponto { width: 10px; height: 10px; border-radius: 99px; background: var(--st); }
+.cartao { background: var(--card2); box-shadow: 0 10px 18px -14px color-mix(in srgb, var(--st) 80%, #000); transition: box-shadow .25s, border-color .25s, translate .25s; animation: sobe .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.cartao:hover { translate: 0 -3px; border-color: color-mix(in srgb, var(--st) 60%, transparent); box-shadow: 0 16px 24px -14px color-mix(in srgb, var(--st) 90%, #000); }
+.cartao .rounded-full.bg-gradient-to-br { background: var(--st); color: #fff; }
+:root[data-claro] .cartao { background: #fff; }
+:root[data-claro] .coluna { background: color-mix(in srgb, var(--st) 12%, #fff); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; translate: none !important; } }

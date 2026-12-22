@@ -1325,8 +1325,9 @@ async function handleIncoming(value) {
 
 app.get("/api/settings", async (req, res) => {
   try {
-    const { nome, ramo, telefone = "", morada, horario, precos, fechados = [] } = await getBusiness();
-    res.json({ nome, ramo, telefone, morada, horario, precos, fechados });
+    const { nome, ramo, telefone = "", whatsapp = "", morada, horario, precos, fechados = [], phoneNumberId } = await getBusiness();
+    const whatsappLigado = Boolean(phoneNumberId || (companyId() === "default_company" && process.env.PHONE_NUMBER_ID));
+    res.json({ nome, ramo, telefone, whatsapp, whatsappLigado, morada, horario, precos, fechados });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -1385,7 +1386,8 @@ app.get("/api/clientes", requireOwner, async (req, res) => {
       id: r.company_id,
       nome: r.data.nome,
       email: agents.find((a) => a.company_id === r.company_id)?.email || "",
-      phoneNumberId: r.data.phoneNumberId || ""
+      phoneNumberId: r.data.phoneNumberId || "",
+      whatsapp: r.data.whatsapp || ""
     })));
   } catch (error) {
     res.status(500).json({ error: error.message });

@@ -174,6 +174,7 @@ export function cleanSettings(body = {}) {
   return {
     ...textos,
     telefone: String(body.telefone || "").trim().slice(0, 30),
+    whatsapp: String(body.whatsapp || "").replace(/[^\d+ ]/g, "").trim().slice(0, 20),
     morada: String(morada).slice(0, 200),
     fechados: [...new Set(fechados)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(0, 100),
     horario: { dias, abre: horario.abre, fecha: horario.fecha, duracao },

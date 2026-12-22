@@ -61,10 +61,10 @@ const STATUS_OPTIONS = [
   "Perdido"
 ];
 
+const STATUS_COLORS = { "Novo Lead": "#d9713c", "Em Atendimento": "#c99a2e", "Aguardando Confirmação": "#9d5c93", Fechado: "#4c9160", Perdido: "#8a8178" };
 const STATUS_LABELS = { "Novo Lead": "Novo contacto", "Aguardando Confirmação": "A aguardar confirmação" };
 const statusLabel = (status) => STATUS_LABELS[status] || status;
 
-const COLORS = ["#c79a72", "#a98467", "#d8b99a", "#8a9a7b", "#b5654d"];
 
 function formatMoney(value) {
   return Number(value || 0).toLocaleString("pt-PT", {
@@ -646,13 +646,9 @@ function App() {
               <p className="text-zinc-400 text-sm">
                 {currentUser?.name} • {currentUser?.email}
               </p>
-              <span className="text-zinc-400">•</span>
-              <p className="text-xs text-purple-300">
-                Perfil: {isAdmin(currentUser) ? "Admin" : "Atendente"}
-              </p>
               <span
                 className={`w-2 h-2 rounded-full ${
-                  socketConnected ? "bg-green-400" : "bg-red-400"
+                  socketConnected ? "bg-green-400 pulsa" : "bg-red-400"
                 }`}
               />
               <p className="text-xs text-zinc-400">
@@ -712,7 +708,6 @@ function App() {
         )}
 
         <div hidden={view !== "conversas"}>
-        <AgentBar agents={agents} onlineAgents={onlineAgents} />
 
         <div className="mb-5 grid grid-cols-1 lg:grid-cols-[1fr_210px] gap-3">
           <input
@@ -791,7 +786,7 @@ function App() {
                 <Tooltip content={<ChartTooltip />} />
                 <Bar dataKey="total" radius={[8, 8, 0, 0]}>
                   {statusData.map((entry, index) => (
-                    <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />
+                    <Cell key={entry.name} fill={Object.values(STATUS_COLORS)[index % 5]} />
                   ))}
                 </Bar>
               </BarChart>
@@ -800,36 +795,6 @@ function App() {
 
         </div>
 
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AgentBar({ agents, onlineAgents }) {
-  return (
-    <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl p-4 mb-5">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
-          <p className="text-sm font-bold">Equipa de atendimento</p>
-          <p className="text-xs text-zinc-400">Admin vê tudo. Cada atendente vê só os seus contactos.</p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {agents.map((agent) => {
-            const online = isAgentOnline(agent, onlineAgents);
-
-            return (
-              <div
-                key={agent.email || agent.name}
-                className="bg-[var(--bg)] border border-white/10 rounded-xl px-3 py-2 flex items-center gap-2"
-              >
-                <span className={`w-2 h-2 rounded-full ${online ? "bg-green-400" : "bg-zinc-500"}`} />
-                <span className="text-xs text-zinc-300">{agent.name}</span>
-                <span className="text-xs text-zinc-400">{online ? "online" : "offline"}</span>
-              </div>
-            );
-          })}
         </div>
       </div>
     </div>
@@ -878,16 +843,17 @@ function Column({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          className={`shrink-0 w-[270px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[220px] bg-[var(--card)] border rounded-3xl h-[540px] overflow-hidden transition ${
+          style={{ "--st": STATUS_COLORS[status] }}
+          className={`coluna shrink-0 w-[260px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[210px] border rounded-2xl overflow-hidden flex flex-col ${
             snapshot.isDraggingOver ? "border-purple-500 bg-purple-500/10" : "border-zinc-800"
           }`}
         >
-          <div className="flex justify-between items-center p-4 border-b border-white/10">
-            <h2 className="font-bold text-sm">{statusLabel(status)}</h2>
+          <div className="flex justify-between items-center px-3 py-2.5 border-b border-white/10">
+            <h2 className="font-bold text-sm flex items-center gap-2"><span aria-hidden="true" className="ponto" />{statusLabel(status)}</h2>
             <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{filtered.length}</span>
           </div>
 
-          <div className="h-[470px] overflow-y-auto p-3 space-y-3">
+          <div className="min-h-[180px] max-h-[460px] overflow-y-auto p-2 space-y-2">
             {filtered.map((conversation, index) => {
               const isSelected = selectedConversation?.phone === conversation.phone;
 
@@ -901,13 +867,13 @@ function Column({
                         setSelectedConversation(conversation);
                         socket.emit("lead_opened", { phone: conversation.phone });
                       }}
-                      className={`bg-[var(--card2)] border rounded-2xl p-3 transition cursor-pointer ${
+                      className={`cartao border rounded-xl p-2.5 cursor-pointer ${
                         isSelected ? "border-purple-500 ring-2 ring-purple-500/40" : "border-white/10"
                       } ${snapshot.isDragging ? "ring-2 ring-purple-500 scale-[1.02]" : ""}`}
                     >
                       <div
                         {...provided.dragHandleProps}
-                        className="flex items-center justify-between mb-3 cursor-grab active:cursor-grabbing"
+                        className="flex items-center justify-between mb-2 cursor-grab active:cursor-grabbing"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <Avatar conversation={conversation} />
@@ -930,15 +896,8 @@ function Column({
                       </div>
 
                       <div className="mb-2">
-                        <p className="text-xs text-zinc-400">Última mensagem</p>
                         <p className="text-xs truncate">{getLastMessage(conversation)}</p>
-                        <p className="text-xs text-zinc-400 mt-1">{getLastMessageTime(conversation)}</p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <span className="text-xs px-2 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">
-                          {conversation.assigned_to || "Admin"}
-                        </span>
+                        <p className="text-xs text-zinc-400 mt-0.5">{getLastMessageTime(conversation)}</p>
                       </div>
 
                       {conversation.summary && (
@@ -948,7 +907,7 @@ function Column({
                         </div>
                       )}
 
-                      <div className="grid grid-cols-2 gap-2 mb-3">
+                      <div className="grid grid-cols-2 gap-2 mb-2">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -971,7 +930,7 @@ function Column({
                       </div>
 
                       <select
-                        className="w-full bg-[var(--bg)] border border-white/10 rounded-lg p-2 text-xs"
+                        className="w-full bg-[var(--bg)] border border-white/10 rounded-lg p-1.5 text-xs"
                         value={conversation.status || "Novo Lead"}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => updateStatus(conversation.phone, e.target.value)}
@@ -1514,7 +1473,7 @@ function ToastArea({ toasts }) {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="bg-[var(--card)] border border-zinc-700 rounded-2xl px-5 py-4 shadow-2xl"
+          className="entra-lado bg-[var(--card)] border border-zinc-700 rounded-2xl px-5 py-4 shadow-2xl"
         >
           <p className="font-bold text-sm">Aviso</p>
           <p className="text-zinc-300 text-sm">{toast.message}</p>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
-const card = "bg-[var(--card)] border border-zinc-800 rounded-2xl p-4";
+const card = "entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4";
 const field = "bg-[var(--bg)] border border-white/10 rounded-xl p-2.5 text-sm w-full";
 const primary = "bg-purple-500 text-[rgb(var(--on-accent))] font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
 
@@ -112,6 +112,19 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <button type="button" className="text-purple-300 text-sm" onClick={() => setForm({ ...form, precos: [...form.precos, ["", 0]] })}>
           Adicionar serviço
         </button>
+      </section>
+
+      <section className={card}>
+        <h2 className="font-bold mb-1">O meu WhatsApp</h2>
+        <p className="text-sm text-zinc-400 mb-2">
+          {form.whatsappLigado
+            ? "Está ligado: as respostas aos clientes saem do teu número."
+            : "Escreve o número que queres usar e carrega em Guardar. Ainda não fica ligado: ligamos nós contigo, com um código que recebes por SMS."}
+        </p>
+        <label className="text-sm text-zinc-400">Número de WhatsApp da empresa
+          <input type="tel" className={field} maxLength={20} placeholder="+351 912 345 678" pattern="\+?[0-9 ]{9,20}" title="Só algarismos, por exemplo +351 912 345 678" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+        </label>
+        {!form.whatsappLigado && <p className="text-xs text-zinc-400 mt-2">Usa um número que possa sair da aplicação WhatsApp do telemóvel: depois de ligado, as mensagens passam a aparecer só neste painel.</p>}
       </section>
 
       <section className={card}>
@@ -262,6 +275,7 @@ export function Clientes({ api, baseUrl }) {
             <li key={c.id} className="border border-white/10 rounded-xl p-3 text-sm">
               <strong>{c.nome}</strong>
               <p className="text-zinc-400 mb-2">{c.email}</p>
+              {c.whatsapp && <p className="mb-2">Número que quer ligar: <strong>{c.whatsapp}</strong></p>}
               <form onSubmit={(e) => saveNumber(e, c.id)} className="flex gap-2">
                 <input name="numero" aria-label={`ID do número de WhatsApp de ${c.nome}`} placeholder="ID do número de WhatsApp" inputMode="numeric" className={field} defaultValue={c.phoneNumberId} />
                 <button className="text-purple-300 px-2">Guardar</button>
