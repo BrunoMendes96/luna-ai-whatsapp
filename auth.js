@@ -48,6 +48,10 @@ export async function checkPassword(password, stored) {
   return password === stored;
 }
 
+// A senha inicial antiga e senhas curtas têm de ser trocadas no login.
+export const isWeak = (password) =>
+  typeof password !== "string" || password.length < 8 || password === "12345678";
+
 export const hashPassword = (password) => bcrypt.hash(password, 12);
 
 export const withoutPassword = ({ password, ...agent }) => agent;

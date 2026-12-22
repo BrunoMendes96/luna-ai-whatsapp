@@ -175,6 +175,8 @@ function App() {
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [mustChange, setMustChange] = useState(false);
 
   const [conversations, setConversations] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -494,13 +496,15 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
-          password: password.trim()
+          password: password.trim(),
+          newPassword: newPassword.trim()
         })
       });
 
       const data = await response.json();
 
       if (!response.ok) {
+        if (data.mustChangePassword) setMustChange(true);
         alert(data.error || "Login inválido");
         return;
       }
@@ -515,6 +519,9 @@ function App() {
         localStorage.removeItem("saved_email");
       }
 
+      setMustChange(false);
+      setNewPassword("");
+      setPassword("");
       setSession(userSession);
     } catch (error) {
       alert("Erro ao fazer login. Verifique se o backend foi atualizado no Railway.");
@@ -651,6 +658,18 @@ function App() {
             />
             Lembrar acesso
           </label>
+
+          {mustChange && (
+            <input
+              type="password"
+              aria-label="Nova senha"
+              placeholder="Nova senha (mínimo 8 caracteres)"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full mb-3 bg-[#050816] border border-white/10 rounded-xl p-3"
+            />
+          )}
 
           <button
             disabled={loginLoading}

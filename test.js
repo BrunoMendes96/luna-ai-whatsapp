@@ -26,4 +26,8 @@ assert.ok(auth.validSignature(Buffer.from("{}"), sig, "s"));
 assert.equal(auth.validSignature(Buffer.from("{ }"), sig, "s"), false);
 assert.equal(auth.validSignature(Buffer.from("{}"), sig, ""), false);
 
+assert.ok(auth.isWeak("123456"));
+assert.ok(auth.isWeak(undefined));
+assert.equal(auth.isWeak("uma-senha-longa"), false);
+
 console.log("OK");

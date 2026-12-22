@@ -16,7 +16,7 @@ import { createClient } from "@supabase/supabase-js";
 import { detectAppointment } from "./appointment.js";
 import {
   signSession, signMedia, verifyToken, requireAuth, requireAdmin,
-  isHash, checkPassword, hashPassword, withoutPassword, validSignature
+  isHash, isWeak, checkPassword, hashPassword, withoutPassword, validSignature
 } from "./auth.js";
 
 dotenv.config();
@@ -47,6 +47,45 @@ app.use("/api", (req, res, next) =>
   req.path === "/login" ? next() : requireAuth(req, res, next)
 );
 
+// O dono de um lead é o atendente da mensagem mais recente.
+async function ownerOf(phone) {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select("assigned_to, assigned_to_email")
+    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("phone", phone)
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (error) throw error;
+  return data?.[0];
+}
+
+async function ownPhones(email) {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select("phone, assigned_to_email")
+    .eq("company_id", DEFAULT_COMPANY_ID)
+    .order("created_at", { ascending: true });
+
+  if (error) throw error;
+
+  const owners = new Map(data.map((item) => [item.phone, item.assigned_to_email]));
+  return new Set([...owners].filter(([, owner]) => owner === email).map(([phone]) => phone));
+}
+
+async function requireLead(req, res, next) {
+  if (req.user.role === "admin") return next();
+
+  try {
+    const owner = await ownerOf(req.body.phone);
+    if (owner?.assigned_to_email === req.user.email) return next();
+    res.status(403).json({ error: "Este lead não é teu" });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+}
+
 io.use((socket, next) => {
   socket.user = verifyToken(socket.handshake.auth?.token);
   next(socket.user ? undefined : new Error("unauthorized"));
@@ -67,6 +106,8 @@ const activeAgents = {};
 const DEFAULT_COMPANY_ID = "default_company";
 
 io.on("connection", (socket) => {
+  socket.join(socket.user.role === "admin" ? "admin" : "agent");
+
   console.log("Painel conectado:", socket.id);
 
   socket.on("panel_online", async () => {
@@ -85,11 +126,11 @@ io.on("connection", (socket) => {
   });
 
   socket.on("lead_opened", (data) => {
-    io.emit("lead_selected", data);
+    io.to("admin").emit("lead_selected", data);
   });
 
   socket.on("user_typing", (data) => {
-    io.emit("typing", data);
+    io.to("admin").emit("typing", data);
   });
 
   socket.emit("connected", {
@@ -115,8 +156,10 @@ io.on("connection", (socket) => {
   });
 });
 
+// Só o admin recebe os dados; atendentes recebem o aviso e recarregam a sua lista filtrada.
 function emitRealtime(event, data) {
-  io.emit(event, data);
+  io.to("admin").emit(event, data);
+  io.to("agent").emit(event, {});
 }
 
 app.get("/", (req, res) => {
@@ -297,7 +340,11 @@ async function getAgentsDashboard() {
 }
 
 async function saveMessage(phone, role, content, extra = {}) {
-  const assignedAgent = extra.assignedAgent || (await getLeastBusyAgent());
+  const owner = extra.assignedAgent ? null : await ownerOf(phone);
+  const assignedAgent = extra.assignedAgent ||
+    (owner?.assigned_to_email
+      ? { name: owner.assigned_to, email: owner.assigned_to_email }
+      : await getLeastBusyAgent());
 
   const { data, error } = await supabase
     .from("conversations")
@@ -462,6 +509,23 @@ app.get("/api/media/:mediaId", async (req, res) => {
   try {
     const { mediaId } = req.params;
 
+    if (!/^[A-Za-z0-9_-]+$/.test(mediaId)) return res.sendStatus(400);
+
+    const { data: rows, error: rowsError } = await supabase
+      .from("conversations")
+      .select("phone")
+      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("media_url", mediaId)
+      .limit(1);
+
+    if (rowsError) throw rowsError;
+    if (!rows.length) return res.sendStatus(404);
+
+    if (req.user.role !== "admin") {
+      const owner = await ownerOf(rows[0].phone);
+      if (owner?.assigned_to_email !== req.user.email) return res.sendStatus(403);
+    }
+
     const mediaUrl = await getWhatsAppMediaUrl(mediaId);
 
     if (!mediaUrl) {
@@ -494,7 +558,7 @@ app.get("/api/media/:mediaId", async (req, res) => {
 
 app.post("/api/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, newPassword } = req.body;
 
     const { data, error } = await supabase
       .from("crm_agents")
@@ -510,13 +574,25 @@ app.post("/api/login", async (req, res) => {
       });
     }
 
-    if (!isHash(data.password)) {
+    const mustChange = isWeak(password);
+
+    if (mustChange && (isWeak(newPassword) || newPassword === password)) {
+      return res.status(403).json({
+        mustChangePassword: true,
+        error: "Define uma senha nova, com pelo menos 8 caracteres"
+      });
+    }
+
+    if (mustChange || !isHash(data.password)) {
       const { error: hashError } = await supabase
         .from("crm_agents")
-        .update({ password: await hashPassword(password) })
+        .update({ password: await hashPassword(mustChange ? newPassword : password) })
         .eq("id", data.id);
 
-      if (hashError) console.error("ERRO HASH SENHA:", hashError.message);
+      if (hashError) {
+        console.error("ERRO HASH SENHA:", hashError.message);
+        if (mustChange) return res.status(500).json({ error: "Não foi possível guardar a senha" });
+      }
     }
 
     await logAgentActivity({
@@ -546,7 +622,7 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
-app.get("/api/dashboard/agents", async (req, res) => {
+app.get("/api/dashboard/agents", requireAdmin, async (req, res) => {
   try {
     const dashboard = await getAgentsDashboard();
 
@@ -560,7 +636,7 @@ app.get("/api/dashboard/agents", async (req, res) => {
 
 app.get("/api/agent/activity", async (req, res) => {
   try {
-    const { agent_email } = req.query;
+    const agent_email = req.user.role === "admin" ? req.query.agent_email : req.user.email;
 
     let query = supabase
       .from("crm_agent_activity")
@@ -803,10 +879,16 @@ app.get("/api/conversations", async (req, res) => {
     if (item.last_activity) grouped[item.phone].last_activity = item.last_activity;
   });
 
-  res.json(Object.values(grouped));
+  const list = Object.values(grouped);
+
+  res.json(
+    req.user.role === "admin"
+      ? list
+      : list.filter((item) => item.assigned_to_email === req.user.email)
+  );
 });
 
-app.post("/api/conversations/status", async (req, res) => {
+app.post("/api/conversations/status", requireLead, async (req, res) => {
   const { phone, status } = req.body;
 
   await supabase
@@ -834,7 +916,7 @@ app.post("/api/conversations/status", async (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/conversations/details", async (req, res) => {
+app.post("/api/conversations/details", requireLead, async (req, res) => {
   const { phone, customer_name, notes } = req.body;
 
   await supabase
@@ -862,7 +944,7 @@ app.post("/api/conversations/details", async (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/conversations/tags", async (req, res) => {
+app.post("/api/conversations/tags", requireLead, async (req, res) => {
   const { phone, tags } = req.body;
 
   await supabase
@@ -890,7 +972,7 @@ app.post("/api/conversations/tags", async (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/conversations/read", async (req, res) => {
+app.post("/api/conversations/read", requireLead, async (req, res) => {
   const { phone } = req.body;
 
   await supabase
@@ -909,7 +991,7 @@ app.post("/api/conversations/read", async (req, res) => {
   res.json({ success: true });
 });
 
-app.post("/api/ai-suggestion", async (req, res) => {
+app.post("/api/ai-suggestion", requireLead, async (req, res) => {
   try {
     const { phone } = req.body;
 
@@ -1004,7 +1086,10 @@ app.post("/webhook", async (req, res) => {
       typing: true
     });
 
-    const assignedAgent = await getLeastBusyAgent();
+    const current = await ownerOf(from);
+    const assignedAgent = current?.assigned_to_email
+      ? { name: current.assigned_to, email: current.assigned_to_email }
+      : await getLeastBusyAgent();
 
     await saveMessage(from, "user", userText, {
       type: messageType,
@@ -1085,7 +1170,7 @@ Vou verificar disponibilidade 💙`;
   }
 });
 
-app.post("/api/confirm-appointment", async (req, res) => {
+app.post("/api/confirm-appointment", requireLead, async (req, res) => {
   try {
     const {
       customer_name,
@@ -1204,7 +1289,10 @@ app.get("/api/appointments", async (req, res) => {
       });
     }
 
-    res.json(data || []);
+    if (req.user.role === "admin") return res.json(data || []);
+
+    const phones = await ownPhones(req.user.email);
+    res.json((data || []).filter((item) => phones.has(item.phone)));
   } catch (error) {
     res.status(500).json({
       error: error.message
@@ -1212,7 +1300,7 @@ app.get("/api/appointments", async (req, res) => {
   }
 });
 
-app.post("/api/send-message", async (req, res) => {
+app.post("/api/send-message", requireLead, async (req, res) => {
   try {
     const { phone, message } = req.body;
 
@@ -1257,6 +1345,7 @@ const upload = multer({
 app.post(
   "/api/send-media",
   upload.single("file"),
+  requireLead,
   async (req, res) => {
     try {
       const { phone } = req.body;
@@ -1421,7 +1510,7 @@ if (finalPath !== file.path && fs.existsSync(finalPath)) fs.unlinkSync(finalPath
   }
 );
 
-app.post("/api/follow-up", async (req, res) => {
+app.post("/api/follow-up", requireLead, async (req, res) => {
   try {
     const { phone } = req.body;
 
