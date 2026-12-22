@@ -1060,6 +1060,7 @@ app.get("/webhook", (req, res) => {
 
 app.post("/webhook", async (req, res) => {
   if (!validSignature(req.rawBody, req.get("x-hub-signature-256"), process.env.WHATSAPP_APP_SECRET)) {
+    console.error("WEBHOOK RECUSADO: assinatura não confere (WHATSAPP_APP_SECRET)");
     return res.sendStatus(401);
   }
 
