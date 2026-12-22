@@ -1082,6 +1082,7 @@ app.post("/api/ai-suggestion", requireLead, async (req, res) => {
     const { phone } = req.body;
 
     const suggestion = await generateSuggestion(phone);
+    await generateSummary(phone).catch((e) => console.error("ERRO IA:", e.message));
 
     res.json({
       suggestion
@@ -1249,8 +1250,8 @@ async function handleIncoming(value) {
 
     await sendWhatsAppMessage(from, reply);
 
-    await generateSummary(from).catch((e) => console.error("ERRO IA:", e.message));
-    await generateSuggestion(from).catch((e) => console.error("ERRO IA:", e.message));
+    // Resumo e sugestão só quando o atendente pede (poupa IA); a sugestão antiga deixa de valer.
+    await supabase.from("conversations").update({ ai_suggestion: "" }).eq("company_id", companyId()).eq("phone", from);
 
     emitRealtime("typing", {
       phone: from,
@@ -1557,8 +1558,6 @@ app.post("/api/send-message", requireLead, async (req, res) => {
       }
     });
 
-    await generateSummary(phone).catch((e) => console.error("ERRO IA:", e.message));
-    await generateSuggestion(phone).catch((e) => console.error("ERRO IA:", e.message));
 
     res.json({
       success: true
