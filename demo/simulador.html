@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-PT">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de cliente</title>
+<style>
+  body{margin:0;font:16px/1.45 system-ui,sans-serif;background:#efe7dd;color:#1f2a24;display:flex;flex-direction:column;height:100dvh}
+  header{background:#0f5c4d;color:#fff;padding:12px 16px}
+  select,input,button{font:inherit;border-radius:8px;border:1px solid #c9c0b4;padding:10px}
+  main{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+  p{margin:0;padding:8px 12px;border-radius:10px;max-width:75%;white-space:pre-wrap;background:#fff}
+  p.user{align-self:flex-end;background:#d9fdd3}
+  form{display:flex;gap:8px;padding:12px}
+  input{flex:1;min-width:0}
+  button{background:#0f5c4d;color:#fff;border:0}
+</style>
+<header>
+  <label for="c">Estás a falar, como cliente, com</label>
+  <select id="c"><option value="demo_piercing">Agulha &amp; Aço (piercing)</option><option value="demo_estetica">Pétala Estética</option></select>
+</header>
+<main id="m" aria-live="polite"></main>
+<form id="f"><input id="t" placeholder="Escreve como se fosses o cliente" aria-label="Mensagem" autocomplete="off" required><button>Enviar</button></form>
+<script>
+  async function load() {
+    const rows = await (await fetch("/simulador/historico?company=" + c.value)).json();
+    m.replaceChildren(...rows.map((r) => Object.assign(document.createElement("p"), { className: r.role, textContent: r.content })));
+    m.scrollTop = m.scrollHeight;
+  }
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const text = t.value;
+    t.value = "";
+    m.append(Object.assign(document.createElement("p"), { className: "user", textContent: text }));
+    await fetch("/simulador/mensagem", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: c.value, text }) });
+    load();
+  };
+  c.onchange = load;
+  load();
+</script>

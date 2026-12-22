@@ -21,6 +21,9 @@ export function detectAppointment(text) {
   if (message.includes("piercing")) service = "Piercing";
   if (message.includes("tattoo") || message.includes("tatuagem")) service = "Tattoo";
   if (message.includes("estética") || message.includes("estetica")) service = "Estética";
+  if (/unhas?|verniz|manicure/.test(message)) service = "Unhas";
+  if (message.includes("sobrancelha")) service = "Sobrancelhas";
+  if (message.includes("pestana")) service = "Pestanas";
 
   return {
     service,

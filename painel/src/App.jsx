@@ -162,7 +162,7 @@ function Avatar({ conversation }) {
   const firstLetter = getLeadName(conversation).charAt(0).toUpperCase();
 
   return (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-sm font-bold border border-white/10">
+    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-400 flex items-center justify-center text-sm font-bold border border-white/10">
       {firstLetter}
     </div>
   );
@@ -194,6 +194,11 @@ function App() {
   const lastMessageCountRef = useRef(0);
 
   const currentUser = session?.user || null;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = currentUser?.theme || "violeta";
+    document.title = currentUser?.company || "Painel de atendimento";
+  }, [currentUser]);
 
   useEffect(() => {
     if (!("Notification" in window)) return;
@@ -629,11 +634,11 @@ function App() {
           onSubmit={login}
           className="bg-[#0b1023] p-8 rounded-3xl w-full max-w-sm border border-zinc-800 shadow-2xl"
         >
-          <h1 className="text-3xl font-black mb-2 bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
-            Luna AI
+          <h1 className="text-3xl font-black mb-2 text-purple-300">
+            Atendimento
           </h1>
 
-          <p className="text-zinc-400 text-sm mb-6">Login da equipe</p>
+          <p className="text-zinc-400 text-sm mb-6">Entra com a conta da tua empresa</p>
 
           <input
             className="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl mb-3 outline-none"
@@ -694,8 +699,8 @@ function App() {
       <div className="max-w-[1900px] mx-auto">
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-5">
           <div>
-            <h1 className="text-3xl font-black bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
-              Luna AI Enterprise
+            <h1 className="text-3xl font-black text-purple-300">
+              {currentUser?.company || "Luna Studio"}
             </h1>
 
             <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -742,6 +747,51 @@ function App() {
           </div>
         </div>
 
+        <DragDropContext onDragEnd={handleDragEnd}>
+          <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_460px] gap-5 mb-5">
+            <div className="flex gap-4 overflow-x-auto pb-2">
+              {STATUS_OPTIONS.map((status) => (
+                <Column
+                  key={status}
+                  status={status}
+                  conversations={visibleConversations}
+                  search={search}
+                  selectedConversation={activeConversation}
+                  setSelectedConversation={setSelectedConversation}
+                  typingUsers={typingUsers}
+                  updateStatus={updateStatus}
+                  followUp={followUp}
+                  generateSuggestion={generateSuggestion}
+                  socket={socket}
+                />
+              ))}
+            </div>
+
+            <LeadPanel
+              conversation={activeConversation}
+              currentUser={currentUser}
+              typingUsers={typingUsers}
+              onlineUsers={onlineUsers}
+              agents={agents}
+              onlineAgents={onlineAgents}
+              updateStatus={updateStatus}
+              updateDetails={updateDetails}
+              updateTags={updateTags}
+              assignAgent={assignAgent}
+              autoAssignAgent={autoAssignAgent}
+              confirmAppointment={confirmAppointment}
+              sendManualMessage={sendManualMessage}
+              replyMessage={replyMessage}
+              setReplyMessage={setReplyMessage}
+              followUp={followUp}
+              generateSuggestion={generateSuggestion}
+              markAsRead={markAsRead}
+              closePanel={() => setSelectedConversation(null)}
+            />
+          </div>
+        </DragDropContext>
+
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <FinanceCard title="Faturamento" value={formatMoney(totalRevenue)} subtitle="Total confirmado" />
           <FinanceCard title="Agendamentos" value={visibleAppointments.length} subtitle="Agenda visível" />
@@ -785,50 +835,6 @@ function App() {
             )}
           </ChartBox>
         </div>
-
-        <DragDropContext onDragEnd={handleDragEnd}>
-          <div className="grid grid-cols-1 2xl:grid-cols-[1fr_460px] gap-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
-              {STATUS_OPTIONS.map((status) => (
-                <Column
-                  key={status}
-                  status={status}
-                  conversations={visibleConversations}
-                  search={search}
-                  selectedConversation={activeConversation}
-                  setSelectedConversation={setSelectedConversation}
-                  typingUsers={typingUsers}
-                  updateStatus={updateStatus}
-                  followUp={followUp}
-                  generateSuggestion={generateSuggestion}
-                  socket={socket}
-                />
-              ))}
-            </div>
-
-            <LeadPanel
-              conversation={activeConversation}
-              currentUser={currentUser}
-              typingUsers={typingUsers}
-              onlineUsers={onlineUsers}
-              agents={agents}
-              onlineAgents={onlineAgents}
-              updateStatus={updateStatus}
-              updateDetails={updateDetails}
-              updateTags={updateTags}
-              assignAgent={assignAgent}
-              autoAssignAgent={autoAssignAgent}
-              confirmAppointment={confirmAppointment}
-              sendManualMessage={sendManualMessage}
-              replyMessage={replyMessage}
-              setReplyMessage={setReplyMessage}
-              followUp={followUp}
-              generateSuggestion={generateSuggestion}
-              markAsRead={markAsRead}
-              closePanel={() => setSelectedConversation(null)}
-            />
-          </div>
-        </DragDropContext>
 
         <Appointments appointments={visibleAppointments} />
       </div>
@@ -908,7 +914,7 @@ function Column({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          className={`bg-[#0b1023] border rounded-3xl h-[540px] overflow-hidden transition ${
+          className={`shrink-0 w-[270px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[220px] bg-[#0b1023] border rounded-3xl h-[540px] overflow-hidden transition ${
             snapshot.isDraggingOver ? "border-purple-500 bg-purple-500/10" : "border-zinc-800"
           }`}
         >
@@ -1051,6 +1057,10 @@ function LeadPanel({
   markAsRead,
   closePanel
 }) {
+  const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+
   if (!conversation) {
     return (
       <div className="bg-[#0b1023] border border-zinc-800 rounded-3xl p-6 min-h-[540px] 2xl:sticky 2xl:top-4 hidden 2xl:flex items-center justify-center">
@@ -1072,10 +1082,6 @@ function LeadPanel({
   const isOnline = Boolean(onlineUsers[conversation.phone]);
   const admin = isAdmin(currentUser);
 
-const [isRecording, setIsRecording] = useState(false);
-
-const mediaRecorderRef = useRef(null);
-const audioChunksRef = useRef([]);
 
 async function startRecording() {
   try {
@@ -1194,8 +1200,8 @@ async function handleFileUpload(event, phone) {
 }
 
   return (
-    <div className="bg-[#0b1023] border border-zinc-800 rounded-3xl overflow-hidden 2xl:sticky 2xl:top-4 h-auto 2xl:h-[calc(100vh-32px)] flex flex-col">
-      <div className="p-4 border-b border-white/10 bg-gradient-to-r from-purple-500/10 to-blue-500/10">
+    <div className="bg-[#0b1023] border border-zinc-800 rounded-3xl overflow-hidden fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] overflow-y-auto shadow-2xl 2xl:shadow-none 2xl:static 2xl:w-auto 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-32px)] flex flex-col">
+      <div className="p-4 border-b border-white/10 bg-gradient-to-r from-purple-500/10 to-transparent">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar conversation={conversation} />

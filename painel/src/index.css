@@ -1,3 +1,9 @@
 @tailwind base;
+
+:root { --accent: 139 92 246; --accent-soft: 196 181 253; }
+:root[data-theme="cobre"] { --accent: 194 112 61; --accent-soft: 240 180 138; }
+:root[data-theme="rosa"] { --accent: 214 76 128; --accent-soft: 246 167 196; }
+
+:focus-visible { outline: 2px solid rgb(var(--accent-soft)); outline-offset: 2px; }
 @tailwind components;
 @tailwind utilities;

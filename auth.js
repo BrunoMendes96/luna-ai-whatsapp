@@ -4,12 +4,12 @@ import crypto from "crypto";
 
 const secret = () => process.env.JWT_SECRET;
 
-export const signSession = ({ email, name, role }) =>
-  jwt.sign({ email, name, role, use: "api" }, secret(), { expiresIn: "12h" });
+export const signSession = ({ email, name, role, company_id }) =>
+  jwt.sign({ email, name, role, company_id, use: "api" }, secret(), { expiresIn: "12h" });
 
 // Token separado para <img>/<audio>, que não enviam cabeçalhos: só abre /api/media.
-export const signMedia = ({ email }) =>
-  jwt.sign({ email, use: "media" }, secret(), { expiresIn: "12h" });
+export const signMedia = ({ email, company_id }) =>
+  jwt.sign({ email, company_id, use: "media" }, secret(), { expiresIn: "12h" });
 
 export function verifyToken(token, use = "api") {
   try {

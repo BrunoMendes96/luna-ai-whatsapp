@@ -11,6 +11,8 @@ import dotenv from "dotenv";
 import OpenAI from "openai";
 import cors from "cors";
 import http from "http";
+import { AsyncLocalStorage } from "async_hooks";
+import { businesses, businessFor, replyPrompt } from "./businesses.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
 import { detectAppointment } from "./appointment.js";
@@ -44,7 +46,7 @@ app.use(express.json({
 }));
 
 app.use("/api", (req, res, next) =>
-  req.path === "/login" ? next() : requireAuth(req, res, next)
+  req.path === "/login" ? next() : requireAuth(req, res, () => inTenant(req, res, next))
 );
 
 // O dono de um lead é o atendente da mensagem mais recente.
@@ -52,7 +54,7 @@ async function ownerOf(phone) {
   const { data, error } = await supabase
     .from("conversations")
     .select("assigned_to, assigned_to_email")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone)
     .order("created_at", { ascending: false })
     .limit(1);
@@ -65,7 +67,7 @@ async function ownPhones(email) {
   const { data, error } = await supabase
     .from("conversations")
     .select("phone, assigned_to_email")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .order("created_at", { ascending: true });
 
   if (error) throw error;
@@ -101,12 +103,16 @@ const supabase = createClient(
 );
 
 const processedMessages = new Set();
-const onlineUsers = {};
 const activeAgents = {};
-const DEFAULT_COMPANY_ID = "default_company";
+const tenant = new AsyncLocalStorage();
+const companyId = () => tenant.getStore() || "default_company";
+const inTenant = (req, res, next) => tenant.run(req.user.company_id || "default_company", next);
+const room = (name) => `${companyId()}:${name}`;
 
 io.on("connection", (socket) => {
-  socket.join(socket.user.role === "admin" ? "admin" : "agent");
+  const company = socket.user.company_id || "default_company";
+  socket.join(`${company}:${socket.user.role === "admin" ? "admin" : "agent"}`);
+  socket.join(company);
 
   console.log("Painel conectado:", socket.id);
 
@@ -118,19 +124,21 @@ io.on("connection", (socket) => {
       await supabase
         .from("crm_agents")
         .update({ online: true })
-        .eq("company_id", DEFAULT_COMPANY_ID)
+        .eq("company_id", company)
         .eq("email", userEmail);
     }
 
-    io.emit("online_agents", activeAgents);
+    for (const [id, room] of io.sockets.adapter.rooms) {
+      if (id in businesses) io.to(id).emit("online_agents", Object.fromEntries([...room].map((s) => [s, activeAgents[s]])));
+    }
   });
 
   socket.on("lead_opened", (data) => {
-    io.to("admin").emit("lead_selected", data);
+    io.to(`${company}:admin`).emit("lead_selected", data);
   });
 
   socket.on("user_typing", (data) => {
-    io.to("admin").emit("typing", data);
+    io.to(`${company}:admin`).emit("typing", data);
   });
 
   socket.emit("connected", {
@@ -144,13 +152,15 @@ io.on("connection", (socket) => {
       await supabase
         .from("crm_agents")
         .update({ online: false })
-        .eq("company_id", DEFAULT_COMPANY_ID)
+        .eq("company_id", company)
         .eq("email", userEmail);
     }
 
     delete activeAgents[socket.id];
 
-    io.emit("online_agents", activeAgents);
+    for (const [id, room] of io.sockets.adapter.rooms) {
+      if (id in businesses) io.to(id).emit("online_agents", Object.fromEntries([...room].map((s) => [s, activeAgents[s]])));
+    }
 
     console.log("Painel desconectado:", socket.id);
   });
@@ -158,8 +168,8 @@ io.on("connection", (socket) => {
 
 // Só o admin recebe os dados; atendentes recebem o aviso e recarregam a sua lista filtrada.
 function emitRealtime(event, data) {
-  io.to("admin").emit(event, data);
-  io.to("agent").emit(event, {});
+  io.to(room("admin")).emit(event, data);
+  io.to(room("agent")).emit(event, {});
 }
 
 app.get("/", (req, res) => {
@@ -170,7 +180,7 @@ async function getDefaultAgent() {
   const { data } = await supabase
     .from("crm_agents")
     .select("*")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("active", true)
     .order("created_at", { ascending: true })
     .limit(1)
@@ -186,7 +196,7 @@ async function getLeastBusyAgent() {
   const { data: agents } = await supabase
     .from("crm_agents")
     .select("*")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("active", true)
     .order("created_at", { ascending: true });
 
@@ -197,7 +207,7 @@ async function getLeastBusyAgent() {
   const { data: conversations } = await supabase
     .from("conversations")
     .select("phone, assigned_to_email")
-    .eq("company_id", DEFAULT_COMPANY_ID);
+    .eq("company_id", companyId());
 
   const loadByEmail = {};
 
@@ -236,7 +246,7 @@ async function logAgentActivity({
 }) {
   try {
     await supabase.from("crm_agent_activity").insert({
-      company_id: DEFAULT_COMPANY_ID,
+      company_id: companyId(),
       agent_email,
       agent_name,
       action,
@@ -252,7 +262,7 @@ async function getAgentsDashboard() {
   const { data: agents, error: agentsError } = await supabase
     .from("crm_agents")
     .select("*")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("active", true)
     .order("created_at", { ascending: true });
 
@@ -261,14 +271,14 @@ async function getAgentsDashboard() {
   const { data: conversations, error: conversationsError } = await supabase
     .from("conversations")
     .select("phone, status, assigned_to, assigned_to_email, unread_count")
-    .eq("company_id", DEFAULT_COMPANY_ID);
+    .eq("company_id", companyId());
 
   if (conversationsError) throw conversationsError;
 
   const { data: appointments, error: appointmentsError } = await supabase
     .from("appointments")
     .select("phone, price, confirmed")
-    .eq("company_id", DEFAULT_COMPANY_ID);
+    .eq("company_id", companyId());
 
   if (appointmentsError) throw appointmentsError;
 
@@ -349,7 +359,7 @@ async function saveMessage(phone, role, content, extra = {}) {
   const { data, error } = await supabase
     .from("conversations")
     .insert({
-      company_id: DEFAULT_COMPANY_ID,
+      company_id: companyId(),
       phone,
       role,
       content,
@@ -391,7 +401,7 @@ async function getHistory(phone) {
   const { data } = await supabase
     .from("conversations")
     .select("role, content")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone)
     .order("created_at", {
       ascending: false
@@ -424,7 +434,7 @@ ${JSON.stringify(history)}
       summary,
       last_activity: new Date().toISOString()
     })
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone);
 
   emitRealtime("conversation_summary", {
@@ -442,15 +452,9 @@ async function generateSuggestion(phone) {
 
   const response = await openai.responses.create({
     model: process.env.AI_MODEL || "gpt-4.1-mini",
-    input: `
-Você é uma atendente profissional da Luna Studio.
+    input: `${replyPrompt(companyId(), history)}
 
-Gere uma sugestão curta de resposta para o atendente enviar ao cliente.
-Não use texto longo.
-
-Histórico:
-${JSON.stringify(history)}
-`
+Sugere a próxima mensagem que o atendente pode enviar. Responde só com a mensagem.`
   });
 
   const suggestion = response.output_text || "";
@@ -461,7 +465,7 @@ ${JSON.stringify(history)}
       ai_suggestion: suggestion,
       last_activity: new Date().toISOString()
     })
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone);
 
   emitRealtime("ai_suggestion", {
@@ -473,6 +477,8 @@ ${JSON.stringify(history)}
 }
 
 async function sendWhatsAppMessage(to, text) {
+  if (process.env.SIMULATE === "1") return;
+
   await axios.post(
     `https://graph.facebook.com/v20.0/${process.env.PHONE_NUMBER_ID}/messages`,
     {
@@ -514,7 +520,7 @@ app.get("/api/media/:mediaId", async (req, res) => {
     const { data: rows, error: rowsError } = await supabase
       .from("conversations")
       .select("phone")
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .eq("media_url", mediaId)
       .limit(1);
 
@@ -563,7 +569,6 @@ app.post("/api/login", async (req, res) => {
     const { data, error } = await supabase
       .from("crm_agents")
       .select("*")
-      .eq("company_id", DEFAULT_COMPANY_ID)
       .eq("email", email)
       .eq("active", true)
       .single();
@@ -595,14 +600,14 @@ app.post("/api/login", async (req, res) => {
       }
     }
 
-    await logAgentActivity({
+    await tenant.run(data.company_id || "default_company", () => logAgentActivity({
       agent_email: data.email,
       agent_name: data.name,
       action: "login",
       metadata: {
         role: data.role
       }
-    });
+    }));
 
     res.json({
       success: true,
@@ -612,7 +617,9 @@ app.post("/api/login", async (req, res) => {
         id: data.id,
         name: data.name,
         email: data.email,
-        role: data.role
+        role: data.role,
+        company: businessFor(data.company_id).nome,
+        theme: businessFor(data.company_id).tema
       }
     });
   } catch (error) {
@@ -641,7 +648,7 @@ app.get("/api/agent/activity", async (req, res) => {
     let query = supabase
       .from("crm_agent_activity")
       .select("*")
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .order("created_at", { ascending: false })
       .limit(100);
 
@@ -670,7 +677,7 @@ app.get("/api/agents", async (req, res) => {
     const { data, error } = await supabase
       .from("crm_agents")
       .select("*")
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .eq("active", true)
       .order("created_at", { ascending: true });
 
@@ -697,7 +704,7 @@ app.post("/api/agents", requireAdmin, async (req, res) => {
     const { data, error } = await supabase
       .from("crm_agents")
       .insert({
-        company_id: DEFAULT_COMPANY_ID,
+        company_id: companyId(),
         name,
         email,
         role,
@@ -736,7 +743,7 @@ app.post("/api/conversations/assign", requireAdmin, async (req, res) => {
         assigned_to_email,
         last_activity: new Date().toISOString()
       })
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .eq("phone", phone);
 
     if (error) {
@@ -785,7 +792,7 @@ app.post("/api/conversations/auto-assign", requireAdmin, async (req, res) => {
         assigned_to_email: agent.email,
         last_activity: new Date().toISOString()
       })
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .eq("phone", phone);
 
     if (error) {
@@ -824,7 +831,7 @@ app.get("/api/conversations", async (req, res) => {
   const { data, error } = await supabase
     .from("conversations")
     .select("*")
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .order("created_at", { ascending: true });
 
   if (error) {
@@ -897,7 +904,7 @@ app.post("/api/conversations/status", requireLead, async (req, res) => {
       status,
       last_activity: new Date().toISOString()
     })
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone);
 
   await logAgentActivity({
@@ -926,7 +933,7 @@ app.post("/api/conversations/details", requireLead, async (req, res) => {
       notes,
       last_activity: new Date().toISOString()
     })
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone);
 
   await logAgentActivity({
@@ -953,7 +960,7 @@ app.post("/api/conversations/tags", requireLead, async (req, res) => {
       tags,
       last_activity: new Date().toISOString()
     })
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone);
 
   await logAgentActivity({
@@ -981,7 +988,7 @@ app.post("/api/conversations/read", requireLead, async (req, res) => {
       unread_count: 0,
       last_activity: new Date().toISOString()
     })
-    .eq("company_id", DEFAULT_COMPANY_ID)
+    .eq("company_id", companyId())
     .eq("phone", phone);
 
   emitRealtime("conversation_updated", {
@@ -1022,26 +1029,33 @@ app.post("/webhook", async (req, res) => {
     return res.sendStatus(401);
   }
 
+  const value = req.body.entry?.[0]?.changes?.[0]?.value;
+  const numberId = value?.metadata?.phone_number_id;
+  const company = Object.keys(businesses).find((id) => businesses[id].phoneNumberId === numberId && numberId);
+
+  await tenant.run(company || "default_company", () => handleIncoming(value));
+  res.sendStatus(200);
+});
+
+async function handleIncoming(value) {
   try {
-    const value = req.body.entry?.[0]?.changes?.[0]?.value;
     const message = value?.messages?.[0];
     const contact = value?.contacts?.[0];
 
     console.log("Webhook recebido");
 
     if (!message) {
-      return res.sendStatus(200);
+      return;
     }
 
     const messageId = message.id;
     const from = message.from;
 
-    onlineUsers[from] = true;
 
-    emitRealtime("online_users", onlineUsers);
+    emitRealtime("online_users", { [from]: true });
 
     if (processedMessages.has(messageId)) {
-      return res.sendStatus(200);
+      return;
     }
 
     processedMessages.add(messageId);
@@ -1078,7 +1092,7 @@ app.post("/webhook", async (req, res) => {
     }
 
     if (!userText) {
-      return res.sendStatus(200);
+      return;
     }
 
     emitRealtime("typing", {
@@ -1104,22 +1118,7 @@ app.post("/webhook", async (req, res) => {
 
     const response = await openai.responses.create({
       model: process.env.AI_MODEL || "gpt-4.1-mini",
-      input: `
-Você é uma atendente da Luna Studio.
-
-REGRAS:
-- Responda curto.
-- Seja natural.
-- Não confirme agendamento automaticamente.
-- Quando o cliente quiser horário, diga que vai verificar disponibilidade.
-- Nunca invente horários.
-
-Histórico:
-${JSON.stringify(history)}
-
-Cliente:
-${userText}
-`
+      input: replyPrompt(companyId(), history)
     }).catch((e) => {
       console.error("ERRO IA:", e.message);
       return {}; // sem IA, segue a resposta de reserva
@@ -1138,17 +1137,15 @@ ${userText}
           status: "Aguardando Confirmação",
           last_activity: new Date().toISOString()
         })
-        .eq("company_id", DEFAULT_COMPANY_ID)
+        .eq("company_id", companyId())
         .eq("phone", from);
 
-      reply = `Perfeito 😊
-
-Recebi seu pedido:
-
-Serviço: ${appointment.service}
-Horário: ${appointment.appointment_date}
-
-Vou verificar disponibilidade 💙`;
+      reply = [
+        "Perfeito 😊 Recebi o teu pedido:",
+        appointment.service !== "Serviço não informado" && `Serviço: ${appointment.service}`,
+        `Dia e hora: ${appointment.appointment_date}`,
+        "Vou verificar a disponibilidade e já te digo."
+      ].filter(Boolean).join("\n");
     }
 
     await saveMessage(from, "assistant", reply, {
@@ -1165,13 +1162,13 @@ Vou verificar disponibilidade 💙`;
       typing: false
     });
 
-    return res.sendStatus(200);
+    return;
   } catch (error) {
     console.error("ERRO NO WEBHOOK:", error.response?.data || error.message);
 
-    return res.sendStatus(200);
+    return;
   }
-});
+}
 
 app.post("/api/confirm-appointment", requireLead, async (req, res) => {
   try {
@@ -1186,6 +1183,7 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
     const { data: existing, error: checkError } = await supabase
       .from("appointments")
       .select("*")
+      .eq("company_id", companyId())
       .eq("appointment_date", appointment_date)
       .eq("confirmed", true);
 
@@ -1211,7 +1209,7 @@ Pode me enviar outro dia ou horário que eu verifico para você?`;
     const { error } = await supabase
       .from("appointments")
       .insert({
-        company_id: DEFAULT_COMPANY_ID,
+        company_id: companyId(),
         customer_name,
         phone,
         service,
@@ -1234,7 +1232,7 @@ Pode me enviar outro dia ou horário que eu verifico para você?`;
         unread_count: 0,
         last_activity: new Date().toISOString()
       })
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .eq("phone", phone);
 
     const confirmationMessage = `Agendamento confirmado 😊
@@ -1283,7 +1281,7 @@ app.get("/api/appointments", async (req, res) => {
     const { data, error } = await supabase
       .from("appointments")
       .select("*")
-      .eq("company_id", DEFAULT_COMPANY_ID)
+      .eq("company_id", companyId())
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -1348,6 +1346,7 @@ const upload = multer({
 app.post(
   "/api/send-media",
   upload.single("file"),
+  inTenant,
   requireLead,
   async (req, res) => {
     try {
@@ -1541,8 +1540,29 @@ app.post("/api/follow-up", requireLead, async (req, res) => {
   }
 });
 
+// Só na demonstração local: conversar como se fosse o cliente.
+if (process.env.SIMULATE === "1") {
+  const PHONE = "351000000000";
+  const known = (id) => (String(id).startsWith("demo_") && businesses[id] ? id : "demo_piercing");
+
+  app.get("/simulador", (req, res) => res.sendFile("demo/simulador.html", { root: process.cwd() }));
+
+  app.get("/simulador/historico", (req, res) =>
+    tenant.run(known(req.query.company), async () => res.json(await getHistory(PHONE))));
+
+  app.post("/simulador/mensagem", async (req, res) => {
+    const text = String(req.body.text || "").slice(0, 500);
+
+    await tenant.run(known(req.body.company), () => handleIncoming({
+      messages: [{ id: crypto.randomUUID(), from: PHONE, type: "text", text: { body: text } }],
+      contacts: [{ profile: { name: "Cliente de teste" } }]
+    }));
+    res.json({ ok: true });
+  });
+}
+
 const PORT = process.env.PORT || 3000;
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.SIMULATE === "1" ? "127.0.0.1" : undefined, () => {
   console.log(`Luna AI Enterprise rodando na porta ${PORT}`);
 });
