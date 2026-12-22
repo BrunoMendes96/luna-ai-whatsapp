@@ -2,7 +2,7 @@ import assert from "assert";
 import crypto from "crypto";
 import { detectAppointment } from "./appointment.js";
 import * as auth from "./auth.js";
-import { mergeSettings, slotsFor, cleanSettings, isHoliday, normalizeWhen } from "./businesses.js";
+import { mergeSettings, slotsFor, cleanSettings, isHoliday, normalizeWhen, polir } from "./businesses.js";
 
 assert.equal(detectAppointment("Quero piercing dia 5 às 15h").service, "Piercing");
 assert.ok(detectAppointment("pode marcar 25/05 as 15"));
@@ -46,5 +46,8 @@ assert.equal(normalizeWhen("28/12 15h", "2026-12-01"), "2026-12-28 15:00");
 assert.equal(normalizeWhen("3/1 às 9:30", "2026-12-01"), "2027-01-03 09:30");
 assert.equal(normalizeWhen("amanhã"), null);
 assert.equal(slotsFor(loja, "2030-01-02", [{ confirmed: true, appointment_date: "2/1 11h15", created_at: "2029-12-30" }])[0].livre, false);
+
+assert.equal(polir("Que horário prefiras, 10h ou 14h?"), "Que horário preferes, 10h ou 14h?");
+assert.equal(polir("Marco o que prefiras."), "Marco o que prefiras.");
 
 console.log("OK");

@@ -12,7 +12,7 @@ import OpenAI from "openai";
 import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
-import { businesses, businessFor, replyPrompt, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen } from "./businesses.js";
+import { businesses, businessFor, replyPrompt, polir, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen } from "./businesses.js";
 import { understandMedia } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
@@ -1175,9 +1175,10 @@ async function handleIncoming(value) {
       return {}; // sem IA, segue a resposta de reserva
     });
 
-    const reply =
+    const reply = polir(
       response.output_text ||
-      "Obrigada pela mensagem 😊 Vou verificar e já te respondo.";
+      "Obrigada pela mensagem 😊 Vou verificar e já te respondo."
+    );
 
     const appointment = detectAppointment(userText);
 

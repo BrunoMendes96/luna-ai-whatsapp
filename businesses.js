@@ -39,6 +39,9 @@ export const businesses = {
 
 export const businessFor = (id) => businesses[id] || businesses.default_company;
 
+// O modelo insiste em "Qual prefiras?"; só se corrige dentro de perguntas.
+export const polir = (texto) => texto.replace(/\bprefiras\b(?=[^.!?]*\?)/gi, "preferes");
+
 export function replyPrompt(b, history, vagas = [], hoje = new Date()) {
   const precos = b.precos.length
     ? b.precos.map(([nome, valor]) => `- ${nome}: ${valor} €`).join("\n")
@@ -60,8 +63,7 @@ Preços:
 ${precos}
 
 Como escrever (como uma pessoa da receção ao telemóvel):
-- Português de Portugal, tratando o cliente por "tu" só se ele o fizer; caso contrário usa a terceira pessoa sem "você".
-- Uma a três frases curtas. Sem listas, sem negritos, sem travessões.
+- Português de Portugal. Falas diretamente com o cliente, nunca sobre ele: a resposta nunca diz "ele", "ela" ou "o cliente". Se ele te tratar por tu, trata-o por tu ("Que horário preferes?"); caso contrário usa o tratamento formal sem escrever "você" ("Que horário prefere?").- Uma a três frases curtas. Sem listas, sem negritos, sem travessões.
 - Começa pela resposta. Não repitas o que o cliente disse e não digas "Claro!", "Ótima escolha" ou "Estou aqui para ajudar".
 - No máximo uma pergunta. Emoji só de vez em quando, nunca mais de um.
 - Ao propor horas, sugere só duas ou três, escritas numa frase.
