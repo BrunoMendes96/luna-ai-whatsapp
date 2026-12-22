@@ -853,7 +853,7 @@ function Column({
             <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{filtered.length}</span>
           </div>
 
-          <div className="min-h-[180px] max-h-[460px] overflow-y-auto p-2 space-y-2">
+          <div className="lista h-[236px] overflow-y-auto p-2 space-y-2">
             {filtered.map((conversation, index) => {
               const isSelected = selectedConversation?.phone === conversation.phone;
 
