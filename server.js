@@ -19,7 +19,7 @@ import { createClient } from "@supabase/supabase-js";
 import { detectAppointment } from "./appointment.js";
 import {
   signSession, signMedia, verifyToken, requireAuth, requireAdmin,
-  isHash, isWeak, checkPassword, hashPassword, withoutPassword, validSignature
+  isHash, isWeak, checkPassword, hashPassword, withoutPassword, validSignature, isInline, limiter
 } from "./auth.js";
 
 dotenv.config();
@@ -38,16 +38,51 @@ const io = new Server(server, {
   }
 });
 
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000"
+  });
+  next();
+});
 app.use(cors());
 app.use(express.json({
-  limit: "50mb",
+  limit: "1mb",
   verify: (req, res, buffer) => {
     req.rawBody = buffer;
   }
 }));
 
+// Uma conta desativada deixa de ter acesso, mesmo com a sessão ainda dentro do prazo.
+async function stillActive(user) {
+  const { data, error } = await supabase
+    .from("crm_agents")
+    .select("role, company_id")
+    .eq("email", user.email)
+    .eq("active", true)
+    .maybeSingle();
+
+  if (error) throw error;
+  const same = data && (data.company_id || "default_company") === (user.company_id || "default_company");
+  return same ? data : null;
+}
+
 app.use("/api", (req, res, next) =>
-  req.path === "/login" ? next() : requireAuth(req, res, () => inTenant(req, res, next))
+  req.path === "/login" ? next() : requireAuth(req, res, async () => {
+    try {
+      const account = await stillActive(req.user);
+      if (!account) return res.status(401).json({ error: "Sessão inválida ou expirada" });
+      req.user.role = account.role;
+      inTenant(req, res, next);
+    } catch (error) {
+      console.error("ERRO SESSÃO:", error.message);
+      res.status(503).json({ error: "Não foi possível confirmar a sessão. Tenta outra vez." });
+    }
+  })
 );
 
 async function savedSettings(id = companyId()) {
@@ -153,9 +188,11 @@ async function requireLead(req, res, next) {
   }
 }
 
-io.use((socket, next) => {
-  socket.user = verifyToken(socket.handshake.auth?.token);
-  next(socket.user ? undefined : new Error("unauthorized"));
+io.use(async (socket, next) => {
+  const user = verifyToken(socket.handshake.auth?.token);
+  const account = user && await stillActive(user).catch(() => null);
+  if (account) socket.user = { ...user, role: account.role };
+  next(account ? undefined : new Error("unauthorized"));
 });
 
 const openai = new OpenAI({
@@ -623,7 +660,9 @@ app.get("/api/media/:mediaId", async (req, res) => {
 
     const media = await downloadMedia(mediaId);
 
-    res.setHeader("Content-Type", media.mime || "application/octet-stream");
+    const inline = isInline(media.mime);
+    res.setHeader("Content-Type", inline ? media.mime : "application/octet-stream");
+    if (!inline) res.setHeader("Content-Disposition", "attachment");
     res.send(media.buffer);
   } catch (error) {
     console.error("ERRO MEDIA:", error.response?.data || error.message);
@@ -634,9 +673,18 @@ app.get("/api/media/:mediaId", async (req, res) => {
   }
 });
 
+const loginTries = limiter(10, 15 * 60 * 1000);
+const emailTries = limiter(50, 15 * 60 * 1000);
+
 app.post("/api/login", async (req, res) => {
   try {
     const { email, password, newPassword } = req.body;
+    const who = String(email || "").toLowerCase();
+    const from = `${who}|${req.ip}`;
+
+    if (loginTries.blocked(from) || emailTries.blocked(who)) {
+      return res.status(429).json({ error: "Muitas tentativas. Espera 15 minutos." });
+    }
 
     const { data, error } = await supabase
       .from("crm_agents")
@@ -646,11 +694,14 @@ app.post("/api/login", async (req, res) => {
       .single();
 
     if (error || !data || !(await checkPassword(password, data.password))) {
+      loginTries.fail(from);
+      emailTries.fail(who);
       return res.status(401).json({
         error: "Email ou palavra-passe inválidos"
       });
     }
 
+    loginTries.reset(from);
     const companyKey = data.company_id || "default_company";
     const saved = await savedSettings(companyKey).catch(() => ({}));
     const provisional = saved.mudarSenha === data.email;
@@ -774,7 +825,7 @@ app.post("/api/agents", requireAdmin, async (req, res) => {
   try {
     const { name, email, role = "agent" } = req.body;
 
-    if (!name || !email) {
+    if (!name || !email || !["admin", "agent"].includes(role)) {
       return res.status(400).json({
         error: "Nome e email são obrigatórios"
       });
@@ -1573,7 +1624,8 @@ app.post("/api/send-message", requireLead, async (req, res) => {
 
 
 const upload = multer({
-  dest: "uploads/"
+  dest: "uploads/",
+  limits: { fileSize: 16 * 1024 * 1024, files: 1 }
 });
 
 app.post(
@@ -1722,9 +1774,6 @@ if (finalMime.startsWith("audio/")) {
   }
 );
 
-      if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
-if (finalPath !== file.path && fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
-
       res.json({
         success: true
       });
@@ -1741,6 +1790,11 @@ if (finalPath !== file.path && fs.existsSync(finalPath)) fs.unlinkSync(finalPath
             ?.error?.message ||
           "Erro ao enviar mídia"
       });
+    } finally {
+      // Os ficheiros dos clientes não ficam no servidor, mesmo quando o envio falha.
+      for (const path of [req.file?.path, req.file && `${req.file.path}.ogg`]) {
+        if (path) fs.rmSync(path, { force: true });
+      }
     }
   }
 );
@@ -1809,6 +1863,13 @@ if (process.env.SIMULATE === "1") {
     res.json({ ok: true });
   });
 }
+
+// Erros de envio (ficheiro grande, pedido mal formado) sem detalhes internos.
+app.use((error, req, res, next) => {
+  console.error("ERRO PEDIDO:", error.message);
+  const big = error.code === "LIMIT_FILE_SIZE" || error.type === "entity.too.large";
+  res.status(big ? 413 : error.status || 500).json({ error: big ? "Ficheiro demasiado grande (máximo 16 MB)" : "Pedido inválido" });
+});
 
 const PORT = process.env.PORT || 3000;
 

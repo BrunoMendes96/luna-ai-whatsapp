@@ -56,6 +56,24 @@ export const hashPassword = (password) => bcrypt.hash(password, 12);
 
 export const withoutPassword = ({ password, ...agent }) => agent;
 
+// O tipo de um anexo é escolhido por quem o envia: só estes podem abrir dentro da página.
+export const isInline = (mime) =>
+  /^(image\/(jpeg|png|webp|gif)|audio\/[\w.+-]+|video\/(mp4|3gpp)|application\/pdf)(\s*;.*)?$/i.test(mime || "");
+
+// shortcut: contagem em memória (perde-se ao reiniciar); passar para a base de dados com mais de um servidor.
+export function limiter(max, windowMs) {
+  const hits = new Map();
+  const recent = (key, now) => (hits.get(key) || []).filter((t) => now - t < windowMs);
+  return {
+    blocked: (key, now = Date.now()) => recent(key, now).length >= max,
+    fail: (key, now = Date.now()) => {
+      if (hits.size > 5000) hits.clear();
+      hits.set(key, [...recent(key, now), now]);
+    },
+    reset: (key) => hits.delete(key)
+  };
+}
+
 export function validSignature(rawBody, header, appSecret) {
   if (!rawBody || !header || !appSecret) return false;
 

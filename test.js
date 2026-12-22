@@ -62,3 +62,13 @@ assert.equal(slotsFor(dia, "2027-01-05", longa).filter((s) => !s.livre).length, 
 assert.equal(cleanSettings({ ...dia, precos: [["Tattoo", "15,50"]] }).precos[0][1], 15.5);
 
 console.log("OK");
+
+const { isInline, limiter } = await import("./auth.js");
+assert.equal(isInline("image/jpeg"), true);
+assert.equal(isInline("audio/ogg; codecs=opus"), true);
+for (const bad of ["text/html", "image/svg+xml", "application/xhtml+xml", ""]) assert.equal(isInline(bad), false);
+const tries = limiter(2, 1000);
+tries.fail("a", 0); tries.fail("a", 1);
+assert.equal(tries.blocked("a", 2), true);
+assert.equal(tries.blocked("a", 2000), false);
+console.log("OK segurança");
