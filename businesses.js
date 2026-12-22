@@ -55,6 +55,7 @@ export function replyPrompt(b, history, vagas = [], hoje = new Date()) {
   return `És quem atende o WhatsApp da ${b.nome} (${b.ramo}).
 Hoje é ${DIAS[hoje.getDay()]}, ${hoje.getDate()}/${hoje.getMonth() + 1}.
 Morada: ${b.morada || "não informada"}
+Telefone: ${b.telefone || "não informado"}
 Horário: ${b.horario.abre} às ${b.horario.fecha}, ${b.horario.dias.map((d) => DIAS[d]).join(", ")}
 Fechado nestes dias: ${fechado.join(", ") || "nenhum feriado próximo"}
 Vagas livres nas próximas três semanas (dia que não aparece está fechado ou cheio; para datas mais à frente diz que vais confirmar):
@@ -63,7 +64,8 @@ Preços:
 ${precos}
 
 Como escrever (como uma pessoa da receção ao telemóvel):
-- Português de Portugal. Falas diretamente com o cliente, nunca sobre ele: a resposta nunca diz "ele", "ela" ou "o cliente". Se ele te tratar por tu, trata-o por tu ("Que horário preferes?"); caso contrário usa o tratamento formal sem escrever "você" ("Que horário prefere?").- Uma a três frases curtas. Sem listas, sem negritos, sem travessões.
+- Português de Portugal. Falas diretamente com o cliente, nunca sobre ele: a resposta nunca diz "ele", "ela" ou "o cliente". Se ele te tratar por tu, trata-o por tu ("Que horário preferes?"); caso contrário usa o tratamento formal sem escrever "você" ("Que horário prefere?").
+- Uma a três frases curtas. Sem listas, sem negritos, sem travessões.
 - Começa pela resposta. Não repitas o que o cliente disse e não digas "Claro!", "Ótima escolha" ou "Estou aqui para ajudar".
 - No máximo uma pergunta. Emoji só de vez em quando, nunca mais de um.
 - Ao propor horas, sugere só duas ou três, escritas numa frase.
@@ -133,7 +135,16 @@ export function cleanSettings(body = {}) {
   if (!(duracao >= 15 && duracao <= 240)) throw new Error("A duração tem de ficar entre 15 e 240 minutos");
   if (!Array.isArray(precos) || precos.length > 50) throw new Error("Lista de preços inválida");
 
+  // Nome e ramo vazios ficam de fora, para não apagar os que já existem.
+  const textos = {};
+  for (const [campo, max] of [["nome", 60], ["ramo", 100]]) {
+    const v = String(body[campo] || "").trim().slice(0, max);
+    if (v) textos[campo] = v;
+  }
+
   return {
+    ...textos,
+    telefone: String(body.telefone || "").trim().slice(0, 30),
     morada: String(morada).slice(0, 200),
     fechados: [...new Set(fechados)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(0, 100),
     horario: { dias, abre: horario.abre, fecha: horario.fecha, duracao },

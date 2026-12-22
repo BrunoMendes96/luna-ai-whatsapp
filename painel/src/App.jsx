@@ -11,7 +11,7 @@ import {
   Tooltip,
   Cell
 } from "recharts";
-import { Agenda, Definicoes, ConfirmarMarcacao, formatSlot } from "./Gestao.jsx";
+import { Agenda, Definicoes, Experimentar, Clientes, ConfirmarMarcacao, formatSlot } from "./Gestao.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV ? "http://localhost:3000" : window.location.origin);
@@ -703,7 +703,7 @@ function App() {
         </div>
 
         <nav className="flex gap-2 mb-5" aria-label="Secções">
-          {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "Preços e horário"]] : [])].map(([id, label]) => (
+          {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Clientes"]] : [])].map(([id, label]) => (
             <button
               key={id}
               onClick={() => setView(id)}
@@ -722,8 +722,10 @@ function App() {
           </>
         )}
         {view === "definicoes" && (
-          <Definicoes api={authFetch} baseUrl={API_URL} onSaved={() => addToast("Preços e horário guardados")} />
+          <Definicoes api={authFetch} baseUrl={API_URL} onSaved={() => addToast("Dados guardados")} />
         )}
+        {view === "teste" && <Experimentar api={authFetch} baseUrl={API_URL} />}
+        {view === "clientes" && currentUser?.owner && <Clientes api={authFetch} baseUrl={API_URL} />}
         {confirming && (
           <ConfirmarMarcacao
             api={authFetch}

@@ -108,7 +108,12 @@ export function Definicoes({ api, baseUrl, onSaved }) {
       </section>
 
       <section className={card}>
-        <h2 className="font-bold mb-3">Horário e morada</h2>
+        <h2 className="font-bold mb-3">Empresa, horário e morada</h2>
+        <div className="grid gap-2 mb-3 text-sm text-zinc-400">
+          <label>Nome da empresa<input className={field} maxLength={60} value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} required /></label>
+          <label>O que fazes<input className={field} maxLength={100} value={form.ramo} onChange={(e) => setForm({ ...form, ramo: e.target.value })} required /></label>
+          <label>Telefone<input type="tel" className={field} maxLength={30} value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} /></label>
+        </div>
         <div className="flex flex-wrap gap-2 mb-3">
           {DIAS.map((nome, dia) => {
             const on = form.horario.dias.includes(dia);
@@ -146,6 +151,118 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <p role="status" className="text-sm mt-2">{message}</p>
       </section>
     </form>
+  );
+}
+
+const post = (api, url, body, method = "POST") =>
+  api(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export function Experimentar({ api, baseUrl }) {
+  const [history, setHistory] = useState([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send(e) {
+    e.preventDefault();
+    if (!text.trim() || busy) return;
+    const next = [...history, { role: "user", content: text.trim() }];
+    setBusy(true);
+    setError("");
+    try {
+      const response = await post(api, `${baseUrl}/api/teste`, { history: next });
+      const body = await response.json();
+      if (!response.ok) return setError(body.error);
+      setHistory([...next, { role: "assistant", content: body.reply }]);
+      setText("");
+    } catch {
+      setError("Não foi possível enviar. Tenta outra vez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={`${card} max-w-xl`}>
+      <h2 className="font-bold mb-1">Experimentar a assistente</h2>
+      <p className="text-sm text-zinc-400 mb-3">Escreve como se fosses um cliente. Nada é enviado para o WhatsApp.</p>
+      <ul className="space-y-2 mb-3" aria-live="polite">
+        {history.map((m, i) => (
+          <li key={i} className={`rounded-xl p-3 text-sm max-w-[85%] ${m.role === "user" ? "ml-auto bg-purple-500/20" : "bg-[#050816]"}`}>{m.content}</li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="text-red-300 text-sm mb-2">{error}</p>}
+      <form onSubmit={send} className="flex gap-2">
+        <input aria-label="Mensagem de teste" className={field} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+        <button className={primary} disabled={busy}>{busy ? "A responder..." : "Enviar"}</button>
+      </form>
+    </section>
+  );
+}
+
+const CLIENTE_NOVO = { nome: "", ramo: "", email: "", password: "" };
+
+export function Clientes({ api, baseUrl }) {
+  const { data, error, load } = useApi(api, `${baseUrl}/api/clientes`);
+  const [form, setForm] = useState(CLIENTE_NOVO);
+  const [message, setMessage] = useState("");
+
+  async function create(e) {
+    e.preventDefault();
+    const response = await post(api, `${baseUrl}/api/clientes`, form);
+    const body = await response.json();
+    setMessage(response.ok ? `Conta criada para ${form.email}.` : body.error);
+    if (!response.ok) return;
+    setForm(CLIENTE_NOVO);
+    load();
+  }
+
+  async function saveNumber(e, id) {
+    e.preventDefault();
+    const phoneNumberId = new FormData(e.currentTarget).get("numero");
+    const response = await post(api, `${baseUrl}/api/clientes/${id}/numero`, { phoneNumberId }, "PUT");
+    const body = await response.json();
+    setMessage(response.ok ? "Número guardado." : body.error);
+    load();
+  }
+
+  const input = (name, label, type = "text") => (
+    <label className="text-sm text-zinc-400 block">{label}
+      <input type={type} autoComplete="off" className={field} value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required minLength={name === "password" ? 8 : undefined} />
+    </label>
+  );
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-2 items-start">
+      <form onSubmit={create} className={`${card} space-y-3`}>
+        <h2 className="font-bold">Novo cliente</h2>
+        {input("nome", "Nome da empresa")}
+        {input("ramo", "O que faz (ex.: barbearia)")}
+        {input("email", "Email para entrar", "email")}
+        {input("password", "Palavra-passe provisória (8 ou mais)")}
+        <p className="text-xs text-zinc-500">No primeiro acesso, o cliente escolhe uma palavra-passe nova.</p>
+        <button className={primary}>Criar conta</button>
+        <p role="status" className="text-sm">{message}</p>
+      </form>
+
+      <section className={card}>
+        <h2 className="font-bold mb-3">Os teus clientes</h2>
+        {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
+        {data?.length === 0 && <p className="text-zinc-400 text-sm">Ainda não criaste nenhum.</p>}
+        <ul className="space-y-3">
+          {data?.map((c) => (
+            <li key={c.id} className="border border-white/10 rounded-xl p-3 text-sm">
+              <strong>{c.nome}</strong>
+              <p className="text-zinc-400 mb-2">{c.email}</p>
+              <form onSubmit={(e) => saveNumber(e, c.id)} className="flex gap-2">
+                <input name="numero" aria-label={`ID do número de WhatsApp de ${c.nome}`} placeholder="ID do número de WhatsApp" inputMode="numeric" className={field} defaultValue={c.phoneNumberId} />
+                <button className="text-purple-300 px-2">Guardar</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
 

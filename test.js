@@ -49,5 +49,9 @@ assert.equal(slotsFor(loja, "2030-01-02", [{ confirmed: true, appointment_date: 
 
 assert.equal(polir("Que horário prefiras, 10h ou 14h?"), "Que horário preferes, 10h ou 14h?");
 assert.equal(polir("Marco o que prefiras."), "Marco o que prefiras.");
+const limpo = cleanSettings({ nome: " Barbearia ", horario: { dias: [1], abre: "10:00", fecha: "18:00", duracao: 30 }, phoneNumberId: "1" });
+assert.equal(limpo.nome, "Barbearia");
+assert.equal("ramo" in limpo, false);
+assert.equal("phoneNumberId" in limpo, false);
 
 console.log("OK");

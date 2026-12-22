@@ -10,7 +10,8 @@ const agent = (id, company_id, name, email) =>
 const db = {
   crm_agents: [
     agent("1", "demo_piercing", "Rita", "rita@agulha.test"),
-    agent("2", "demo_estetica", "Carla", "carla@petala.test")
+    agent("2", "demo_estetica", "Carla", "carla@petala.test"),
+    agent("3", "default_company", "Dono", "dono@luna.test")
   ],
   conversations: [], appointments: [], crm_agent_activity: []
 };

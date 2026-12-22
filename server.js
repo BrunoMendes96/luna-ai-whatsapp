@@ -50,15 +50,53 @@ app.use("/api", (req, res, next) =>
   req.path === "/login" ? next() : requireAuth(req, res, () => inTenant(req, res, next))
 );
 
-async function getBusiness() {
+async function savedSettings(id = companyId()) {
   const { data, error } = await supabase
     .from("company_settings")
     .select("data")
-    .eq("company_id", companyId())
+    .eq("company_id", id)
     .maybeSingle();
 
-  if (error) console.error("ERRO DEFINIÇÕES:", error.message);
-  return mergeSettings(companyId(), data?.data);
+  if (error) throw error;
+  return data?.data || {};
+}
+
+async function saveSettings(data, id = companyId()) {
+  const { error } = await supabase
+    .from("company_settings")
+    .upsert({ company_id: id, data, updated_at: new Date().toISOString() });
+
+  if (error) throw error;
+}
+
+async function getBusiness() {
+  const saved = await savedSettings().catch((e) => {
+    console.error("ERRO DEFINIÇÕES:", e.message);
+    return {};
+  });
+  return mergeSettings(companyId(), saved);
+}
+
+// Cada empresa responde pelo seu número; só a Luna usa o número do .env.
+async function whatsappNumber() {
+  const own = (await savedSettings()).phoneNumberId;
+  const id = own || (companyId() === "default_company" ? process.env.PHONE_NUMBER_ID : "");
+  if (!id) throw new Error("Esta empresa ainda não tem o WhatsApp ligado");
+  return id;
+}
+
+async function allSettings() {
+  const { data, error } = await supabase.from("company_settings").select("company_id, data");
+  if (error) throw error;
+  return data || [];
+}
+
+// A que empresa pertence o número que recebeu a mensagem.
+async function companyForNumber(numberId) {
+  if (!numberId) return "default_company";
+  const found = (await allSettings()).find((r) => r.data?.phoneNumberId === numberId);
+  if (found) return found.company_id;
+  return numberId === process.env.PHONE_NUMBER_ID ? "default_company" : null;
 }
 
 async function companyAppointments() {
@@ -156,7 +194,7 @@ io.on("connection", (socket) => {
     }
 
     for (const [id, room] of io.sockets.adapter.rooms) {
-      if (id in businesses) io.to(id).emit("online_agents", Object.fromEntries([...room].map((s) => [s, activeAgents[s]])));
+      if (!io.sockets.sockets.has(id) && !id.includes(":")) io.to(id).emit("online_agents", Object.fromEntries([...room].map((s) => [s, activeAgents[s]])));
     }
   });
 
@@ -186,7 +224,7 @@ io.on("connection", (socket) => {
     delete activeAgents[socket.id];
 
     for (const [id, room] of io.sockets.adapter.rooms) {
-      if (id in businesses) io.to(id).emit("online_agents", Object.fromEntries([...room].map((s) => [s, activeAgents[s]])));
+      if (!io.sockets.sockets.has(id) && !id.includes(":")) io.to(id).emit("online_agents", Object.fromEntries([...room].map((s) => [s, activeAgents[s]])));
     }
 
     console.log("Painel desconectado:", socket.id);
@@ -516,7 +554,7 @@ async function sendWhatsAppMessage(to, text) {
   if (process.env.SIMULATE === "1") return;
 
   await axios.post(
-    `https://graph.facebook.com/v20.0/${process.env.PHONE_NUMBER_ID}/messages`,
+    `https://graph.facebook.com/v20.0/${await whatsappNumber()}/messages`,
     {
       messaging_product: "whatsapp",
       to,
@@ -613,7 +651,10 @@ app.post("/api/login", async (req, res) => {
       });
     }
 
-    const mustChange = isWeak(password);
+    const companyKey = data.company_id || "default_company";
+    const saved = await savedSettings(companyKey).catch(() => ({}));
+    const provisional = saved.mudarSenha === data.email;
+    const mustChange = provisional || isWeak(password);
 
     if (mustChange && (isWeak(newPassword) || newPassword === password)) {
       return res.status(403).json({
@@ -631,6 +672,9 @@ app.post("/api/login", async (req, res) => {
       if (hashError) {
         console.error("ERRO HASH SENHA:", hashError.message);
         if (mustChange) return res.status(500).json({ error: "Não foi possível guardar a senha" });
+      } else if (provisional) {
+        const { mudarSenha, ...rest } = saved;
+        await saveSettings(rest, companyKey);
       }
     }
 
@@ -652,8 +696,9 @@ app.post("/api/login", async (req, res) => {
         name: data.name,
         email: data.email,
         role: data.role,
-        company: businessFor(data.company_id).nome,
-        theme: businessFor(data.company_id).tema
+        company: mergeSettings(companyKey, saved).nome,
+        theme: businessFor(data.company_id).tema,
+        owner: data.role === "admin" && companyKey === "default_company"
       }
     });
   } catch (error) {
@@ -1066,11 +1111,16 @@ app.post("/webhook", async (req, res) => {
 
   const value = req.body.entry?.[0]?.changes?.[0]?.value;
   const numberId = value?.metadata?.phone_number_id;
-  const company = Object.keys(businesses).find((id) => businesses[id].phoneNumberId === numberId && numberId);
-
   // Responde já: se a Meta esperar pela IA, volta a enviar a mesma mensagem.
   res.sendStatus(200);
-  await tenant.run(company || "default_company", () => handleIncoming(value));
+
+  const company = await companyForNumber(numberId).catch((e) => {
+    console.error("ERRO DEFINIÇÕES:", e.message);
+    return null;
+  });
+  if (!company) return console.error("MENSAGEM IGNORADA: sem empresa para o número", numberId);
+
+  await tenant.run(company, () => handleIncoming(value));
 });
 
 async function handleIncoming(value) {
@@ -1217,8 +1267,8 @@ async function handleIncoming(value) {
 
 app.get("/api/settings", async (req, res) => {
   try {
-    const { nome, morada, horario, precos, fechados = [] } = await getBusiness();
-    res.json({ nome, morada, horario, precos, fechados });
+    const { nome, ramo, telefone = "", morada, horario, precos, fechados = [] } = await getBusiness();
+    res.json({ nome, ramo, telefone, morada, horario, precos, fechados });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -1232,12 +1282,109 @@ app.put("/api/settings", requireAdmin, async (req, res) => {
     return res.status(400).json({ error: error.message });
   }
 
-  const { error } = await supabase
-    .from("company_settings")
-    .upsert({ company_id: companyId(), data, updated_at: new Date().toISOString() });
+  try {
+    // O que o painel não edita (o número de WhatsApp) mantém-se.
+    await saveSettings({ ...(await savedSettings()), ...data });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
-  if (error) return res.status(500).json({ error: error.message });
-  res.json({ success: true });
+// Conversa de teste no painel: responde como no WhatsApp, sem guardar nem enviar nada.
+app.post("/api/teste", requireAdmin, async (req, res) => {
+  const history = (Array.isArray(req.body.history) ? req.body.history : []).slice(-12).map((m) => ({
+    role: m?.role === "assistant" ? "assistant" : "user",
+    content: String(m?.content || "").slice(0, 500)
+  }));
+  if (history.at(-1)?.role !== "user") return res.status(400).json({ error: "Escreve uma mensagem" });
+
+  try {
+    const response = await openai.responses.create({
+      model: process.env.AI_MODEL || "gpt-4.1-mini",
+      input: await aiPrompt(history)
+    });
+    res.json({ reply: polir(response.output_text || "") });
+  } catch (error) {
+    console.error("ERRO IA TESTE:", error.message);
+    res.status(503).json({ error: "A IA não respondeu (pode ser o limite diário). Tenta daqui a uns minutos." });
+  }
+});
+
+// Só o dono da plataforma (admin da Luna) cria e liga clientes.
+const requireOwner = (req, res, next) =>
+  req.user.role === "admin" && companyId() === "default_company"
+    ? next()
+    : res.status(403).json({ error: "Apenas o dono" });
+
+app.get("/api/clientes", requireOwner, async (req, res) => {
+  try {
+    const settings = (await allSettings()).filter((r) => r.company_id.startsWith("c_"));
+    const { data: agents, error } = await supabase.from("crm_agents").select("company_id, email, created_at").order("created_at", { ascending: true });
+    if (error) throw error;
+
+    res.json(settings.map((r) => ({
+      id: r.company_id,
+      nome: r.data.nome,
+      email: agents.find((a) => a.company_id === r.company_id)?.email || "",
+      phoneNumberId: r.data.phoneNumberId || ""
+    })));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post("/api/clientes", requireOwner, async (req, res) => {
+  const nome = String(req.body.nome || "").trim().slice(0, 60);
+  const ramo = String(req.body.ramo || "").trim().slice(0, 100);
+  const email = String(req.body.email || "").trim().toLowerCase();
+  const password = String(req.body.password || "").trim();
+
+  if (!nome || !ramo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: "Preenche o nome, o que faz e um email válido" });
+  }
+  if (isWeak(password)) return res.status(400).json({ error: "A palavra-passe precisa de 8 ou mais caracteres" });
+
+  try {
+    const id = `c_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const { error } = await supabase.from("crm_agents").insert({
+      company_id: id, name: nome, email, role: "admin", active: true, online: false,
+      password: await hashPassword(password)
+    });
+    if (error?.code === "23505") return res.status(409).json({ error: "Já existe uma conta com esse email" });
+    if (error) throw error;
+
+    try {
+      await saveSettings({ nome, ramo, mudarSenha: email }, id);
+    } catch (settingsError) {
+      await supabase.from("crm_agents").delete().eq("company_id", id);
+      throw settingsError;
+    }
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.put("/api/clientes/:id/numero", requireOwner, async (req, res) => {
+  const phoneNumberId = String(req.body.phoneNumberId || "").trim();
+  if (phoneNumberId && !/^\d{5,20}$/.test(phoneNumberId)) {
+    return res.status(400).json({ error: "O ID do número só tem algarismos" });
+  }
+
+  try {
+    const all = await allSettings();
+    const client = all.find((r) => r.company_id === req.params.id && r.company_id.startsWith("c_"));
+    if (!client) return res.status(404).json({ error: "Cliente não encontrado" });
+    if (phoneNumberId && all.some((r) => r !== client && r.data?.phoneNumberId === phoneNumberId)) {
+      return res.status(409).json({ error: "Esse número já está noutro cliente" });
+    }
+
+    await saveSettings({ ...client.data, phoneNumberId }, client.company_id);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
 });
 
 app.get("/api/agenda", async (req, res) => {
@@ -1509,7 +1656,7 @@ if (
 
       const uploadResponse =
         await axios.post(
-          `https://graph.facebook.com/v20.0/${process.env.PHONE_NUMBER_ID}/media`,
+          `https://graph.facebook.com/v20.0/${await whatsappNumber()}/media`,
           formData,
           {
             headers: {
@@ -1539,7 +1686,7 @@ if (finalMime.startsWith("audio/")) {
 
 
       await axios.post(
-        `https://graph.facebook.com/v20.0/${process.env.PHONE_NUMBER_ID}/messages`,
+        `https://graph.facebook.com/v20.0/${await whatsappNumber()}/messages`,
         {
           messaging_product:
             "whatsapp",

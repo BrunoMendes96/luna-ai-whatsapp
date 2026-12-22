@@ -20,7 +20,7 @@ export async function understandMedia(openai, type, buffer, mime) {
     messages: [{
       role: "user",
       content: [
-        { type: "text", text: "Descreve em uma ou duas frases, em português de Portugal, o que um cliente enviou a um salão ou estúdio de piercing. Só o que se vê. Não faças diagnósticos." },
+        { type: "text", text: "Descreve em uma ou duas frases, em português de Portugal, o que um cliente enviou a um negócio de atendimento. Só o que se vê. Não faças diagnósticos." },
         { type: "image_url", image_url: { url: `data:${mime};base64,${buffer.toString("base64")}` } }
       ]
     }]
