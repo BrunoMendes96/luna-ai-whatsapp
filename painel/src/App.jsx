@@ -315,35 +315,30 @@ function App() {
     }
   }
 
-  async function updateStatus(phone, status) {
-    await authFetch(`${API_URL}/api/conversations/status`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, status })
-    });
-
-    await loadConversations({ silent: true });
+  // Envia uma ação ao servidor; se falhar, mostra o motivo em vez de fingir que correu bem.
+  async function act(path, body, done) {
+    try {
+      const response = await authFetch(`${API_URL}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || "Não foi possível fazer isso. Tenta outra vez.");
+        return;
+      }
+      if (done) addToast(done);
+      await loadConversations({ silent: true });
+      return true;
+    } catch {
+      alert("Sem ligação ao servidor. Tenta outra vez.");
+    }
   }
 
-  async function updateDetails(phone, customer_name, notes) {
-    await authFetch(`${API_URL}/api/conversations/details`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, customer_name, notes })
-    });
-
-    await loadConversations({ silent: true });
-  }
-
-  async function updateTags(phone, tags) {
-    await authFetch(`${API_URL}/api/conversations/tags`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, tags })
-    });
-
-    await loadConversations({ silent: true });
-  }
+  const updateStatus = (phone, status) => act("/api/conversations/status", { phone, status });
+  const updateDetails = (phone, customer_name, notes) => act("/api/conversations/details", { phone, customer_name, notes });
+  const updateTags = (phone, tags) => act("/api/conversations/tags", { phone, tags });
 
   async function assignAgent(phone, agentEmail) {
     if (!isAdmin(currentUser)) {
@@ -398,37 +393,9 @@ function App() {
     await loadConversations({ silent: true });
   }
 
-  async function generateSuggestion(phone) {
-    await authFetch(`${API_URL}/api/ai-suggestion`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone })
-    });
-
-    addToast("Sugestão pronta");
-    await loadConversations({ silent: true });
-  }
-
-  async function followUp(phone) {
-    await authFetch(`${API_URL}/api/follow-up`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone })
-    });
-
-    addToast("Lembrete enviado");
-    await loadConversations({ silent: true });
-  }
-
-  async function markAsRead(phone) {
-    await authFetch(`${API_URL}/api/conversations/read`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone })
-    });
-
-    await loadConversations({ silent: true });
-  }
+  const generateSuggestion = (phone) => act("/api/ai-suggestion", { phone }, "Sugestão pronta");
+  const followUp = (phone) => act("/api/follow-up", { phone }, "Lembrete enviado");
+  const markAsRead = (phone) => act("/api/conversations/read", { phone });
 
   async function sendManualMessage(phone) {
     const message = replyMessage[phone];
@@ -459,8 +426,7 @@ function App() {
   async function handleDragEnd(result) {
     if (!result.destination) return;
 
-    await updateStatus(result.draggableId, result.destination.droppableId);
-    addToast("Contacto movido");
+    if (await updateStatus(result.draggableId, result.destination.droppableId)) addToast("Contacto movido");
   }
 
   async function login(e) {

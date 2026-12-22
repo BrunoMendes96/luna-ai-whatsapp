@@ -1027,8 +1027,11 @@ app.get("/api/conversations", async (req, res) => {
 
 app.post("/api/conversations/status", requireLead, async (req, res) => {
   const { phone, status } = req.body;
+  if (!["Novo Lead", "Em Atendimento", "Aguardando Confirmação", "Fechado", "Perdido"].includes(status)) {
+    return res.status(400).json({ error: "Estado desconhecido" });
+  }
 
-  await supabase
+  const { error } = await supabase
     .from("conversations")
     .update({
       status,
@@ -1036,6 +1039,7 @@ app.post("/api/conversations/status", requireLead, async (req, res) => {
     })
     .eq("company_id", companyId())
     .eq("phone", phone);
+  if (error) return res.status(500).json({ error: "Não foi possível guardar" });
 
   await logAgentActivity({
     action: "status_updated",
@@ -1056,7 +1060,7 @@ app.post("/api/conversations/status", requireLead, async (req, res) => {
 app.post("/api/conversations/details", requireLead, async (req, res) => {
   const { phone, customer_name, notes } = req.body;
 
-  await supabase
+  const { error } = await supabase
     .from("conversations")
     .update({
       customer_name,
@@ -1065,6 +1069,7 @@ app.post("/api/conversations/details", requireLead, async (req, res) => {
     })
     .eq("company_id", companyId())
     .eq("phone", phone);
+  if (error) return res.status(500).json({ error: "Não foi possível guardar" });
 
   await logAgentActivity({
     action: "details_updated",
@@ -1084,7 +1089,7 @@ app.post("/api/conversations/details", requireLead, async (req, res) => {
 app.post("/api/conversations/tags", requireLead, async (req, res) => {
   const { phone, tags } = req.body;
 
-  await supabase
+  const { error } = await supabase
     .from("conversations")
     .update({
       tags,
@@ -1092,6 +1097,7 @@ app.post("/api/conversations/tags", requireLead, async (req, res) => {
     })
     .eq("company_id", companyId())
     .eq("phone", phone);
+  if (error) return res.status(500).json({ error: "Não foi possível guardar" });
 
   await logAgentActivity({
     action: "tags_updated",
@@ -1112,7 +1118,7 @@ app.post("/api/conversations/tags", requireLead, async (req, res) => {
 app.post("/api/conversations/read", requireLead, async (req, res) => {
   const { phone } = req.body;
 
-  await supabase
+  const { error } = await supabase
     .from("conversations")
     .update({
       unread_count: 0,
@@ -1120,6 +1126,7 @@ app.post("/api/conversations/read", requireLead, async (req, res) => {
     })
     .eq("company_id", companyId())
     .eq("phone", phone);
+  if (error) return res.status(500).json({ error: "Não foi possível guardar" });
 
   emitRealtime("conversation_updated", {
     phone
@@ -1139,9 +1146,8 @@ app.post("/api/ai-suggestion", requireLead, async (req, res) => {
       suggestion
     });
   } catch (error) {
-    res.status(500).json({
-      error: error.message
-    });
+    console.error("ERRO IA:", error.message);
+    res.status(503).json({ error: "A IA não respondeu (pode ser o limite do plano grátis). Tenta daqui a uns minutos." });
   }
 });
 
