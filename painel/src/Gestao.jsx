@@ -86,9 +86,25 @@ function useApi(api, url) {
   return { data, error, load };
 }
 
+function Pessoa({ equipa, value, onChange, className = "" }) {
+  if (!equipa.length) return null;
+  return (
+    <label className={`text-sm text-zinc-400 block ${className}`}>Profissional
+      <select className={`${field} h-11 !py-0`} value={value} onChange={(e) => onChange(e.target.value)}>
+        {equipa.map((n) => <option key={n}>{n}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
   const [date, setDate] = useState(today);
-  const { data, error, load } = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
+  const settings = useApi(api, `${baseUrl}/api/settings`).data;
+  const equipa = settings?.profissionais || [];
+  const [prof, setProf] = useState("");
+  const [todos, setTodos] = useState(false);
+  const quem = equipa.includes(prof) ? prof : equipa[0] || "";
+  const { data, error, load } = useApi(api, `${baseUrl}/api/agenda?date=${date}&prof=${encodeURIComponent(quem)}`);
 
   useEffect(() => {
     load();
@@ -100,10 +116,9 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
 
   const fechar = useRef(null);
   const [nova, setNova] = useState(null);
-  const settings = useApi(api, `${baseUrl}/api/settings`).data;
   const tabela = settings?.precos || [];
   const campo = (nome) => (e) => setNova({ ...nova, [nome]: e.target.value });
-  const marcar = (hora = "") => setNova({ hora, customer_name: "", phone: "", service: "", duration: "30", price: "" });
+  const marcar = (hora = "") => setNova({ hora, customer_name: "", phone: "", professional: quem, service: "", duration: "30", price: "" });
   async function guardarNova(e) {
     e.preventDefault();
     const { hora, ...resto } = nova;
@@ -140,10 +155,15 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
           <button type="button" aria-label="Semana seguinte" className="shrink-0 w-10 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, 7))}>›</button>
         </div>
       </div>
+      {equipa.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Profissional">
+          {equipa.map((n) => <button type="button" key={n} className="hora text-sm" aria-pressed={n === quem} onClick={() => setProf(n)}>{n}</button>)}
+        </div>
+      )}
       <div className="flex items-stretch gap-1 sm:gap-1.5 mb-4">
         {Array.from({ length: 7 }, (_, n) => outroDia(date, n - ((new Date(`${date}T12:00:00`).getDay() + 6) % 7))).map((dia) => {
           const d = new Date(`${dia}T12:00:00`);
-          const quantas = appointments.filter((a) => a.phone !== "bloqueio" && String(a.appointment_date).startsWith(dia)).length;
+          const quantas = appointments.filter((a) => a.phone !== "bloqueio" && (!quem || !a.professional || a.professional === quem) && String(a.appointment_date).startsWith(dia)).length;
           return (
             <button type="button" key={dia} className="dia" aria-pressed={dia === date} onClick={() => setDate(dia)}
               aria-label={`${d.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}, ${quantas} marcações`}>
@@ -158,6 +178,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
       {nova && (
         <form onSubmit={guardarNova} className="mb-3 rounded-2xl border border-white/10 bg-[var(--card2)] p-3 grid grid-cols-2 gap-2 text-sm text-zinc-400 [&>label]:min-w-0">
           <p className="col-span-2 font-bold text-white">Nova marcação neste dia</p>
+          <Pessoa equipa={equipa} className="col-span-2" value={nova.professional} onChange={(v) => setNova({ ...nova, professional: v })} />
           <label className="col-span-2">Nome<input autoFocus required maxLength={100} className={field} value={nova.customer_name} onChange={campo("customer_name")} /></label>
           <label className="col-span-2">Telefone (opcional)<input type="tel" maxLength={20} className={field} value={nova.phone} onChange={campo("phone")} /></label>
           <label className="col-span-2">Serviço{tabela.length ? (
@@ -208,7 +229,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
         })}
       </ol>
       {admin && data?.length > 0 && (
-        <form className="mt-4 border-t border-white/10 pt-3" onSubmit={(e) => { e.preventDefault(); enviar(`${baseUrl}/api/block`, { date, de, ate }); }}>
+        <form className="mt-4 border-t border-white/10 pt-3" onSubmit={(e) => { e.preventDefault(); enviar(`${baseUrl}/api/block`, { date, de, ate, professional: todos ? "" : quem }); }}>
           <p className="text-sm font-bold">Vais almoçar ou sair mais cedo?</p>
           <p className="text-xs text-zinc-400 mb-2">Fecha essas horas neste dia. A IA deixa de as dar aos clientes.</p>
           <div className="flex flex-wrap gap-2 mb-2">
@@ -220,6 +241,9 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             <label>Até<input type="time" required className={`${field} h-11`} value={ate} onChange={(e) => setAte(e.target.value)} /></label>
             <button ref={fechar} className={`${primary} h-11 col-span-2 sm:col-span-1`}>{de && ate ? `Fechar das ${de} às ${ate}` : "Fechar horas"}</button>
           </div>
+          {equipa.length > 1 && (
+            <label className="flex items-center gap-2 text-sm text-zinc-400 mt-2"><input type="checkbox" className="w-6 h-6" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Fechar para toda a equipa (senão, só {quem})</label>
+          )}
           {aviso && !nova && <p role="alert" className="text-red-300 text-sm mt-2">{aviso}</p>}
         </form>
       )}
@@ -233,7 +257,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (data) setForm({ ...data, precos: data.precos.map(([n, v]) => [n, comVirgula(v)]) });
+    if (data) setForm({ ...data, equipa: (data.profissionais || []).join("\n"), precos: data.precos.map(([n, v]) => [n, comVirgula(v)]) });
   }, [data]);
 
   if (error) return <p role="alert" className="text-red-300 text-sm">{error}</p>;
@@ -248,7 +272,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
     const response = await api(`${baseUrl}/api/settings`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form)
+      body: JSON.stringify({ ...form, profissionais: form.equipa.split("\n") })
     });
     const body = await response.json();
     setMessage(response.ok ? "Guardado." : body.error);
@@ -273,6 +297,13 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <button type="button" className="text-purple-300 text-sm" onClick={() => setForm({ ...form, precos: [...form.precos, ["", 0]] })}>
           Adicionar serviço
         </button>
+      </section>
+
+      <section className={card}>
+        <h2 className="font-bold mb-1">Equipa ou salas</h2>
+        <p className="text-sm text-zinc-400 mb-2">Só se atendem várias pessoas ao mesmo tempo. Um nome por linha; cada um fica com a sua agenda. Vazio = uma só agenda.</p>
+        <textarea aria-label="Nomes da equipa ou das salas" rows={4} className={field} value={form.equipa} onChange={(e) => setForm({ ...form, equipa: e.target.value })} />
+        <button className={`${primary} mt-2`}>Guardar alterações</button>
       </section>
 
       <section className={card}>
@@ -501,7 +532,10 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, appointments = [
   // Já vem com o dia e a hora que o cliente pediu; a pessoa confirma ou muda.
   const pedido = conversation.pedido || {};
   const [date, setDate] = useState(() => (pedido.data >= today() ? pedido.data : today()));
-  const agenda = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
+  const equipa = settings.data?.profissionais || [];
+  const [prof, setProf] = useState("");
+  const quem = equipa.includes(prof) ? prof : equipa[0] || "";
+  const agenda = useApi(api, `${baseUrl}/api/agenda?date=${date}&prof=${encodeURIComponent(quem)}`);
   const [hora, setHora] = useState(() => (pedido.data && pedido.data < today() ? "" : pedido.hora || ""));
   const [servico, setServico] = useState(pedido.servico || "");
   const [detalhe, setDetalhe] = useState(pedido.zona || "");
@@ -536,6 +570,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, appointments = [
         service: escolhido.toLowerCase().includes(detalhe.trim().toLowerCase()) ? escolhido : `${escolhido} ${detalhe.trim()}`,
         appointment_date: `${date} ${hora}`,
         duration: demora,
+        professional: quem,
         price: valor
       })
     });
@@ -574,6 +609,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, appointments = [
         <label className="text-sm text-zinc-400 block">Começa às
           <input type="time" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required />
         </label>
+        <Pessoa equipa={equipa} value={quem} onChange={setProf} />
         {ocupadas.length > 0 && <p className="text-xs text-zinc-400">Já ocupado neste dia: {ocupadas.join(", ")}</p>}
         <Duracao value={demora} onChange={(v) => setDuracao(String(v))} />
         <label className="text-sm text-zinc-400 block">Valor (€)
@@ -596,6 +632,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, appointments = [], onCl
     hora: hora || "",
     duration: marcacao.duration || 60,
     service: marcacao.service || "",
+    professional: marcacao.professional || "",
     price: comVirgula(Number(marcacao.price) || 0)
   });
   const [error, setError] = useState("");
@@ -622,7 +659,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, appointments = [], onCl
 
   function save(e) {
     e.preventDefault();
-    send({ appointment_date: `${form.date} ${form.hora}`, duration: Number(form.duration), service: form.service, price: form.price }, "Marcação alterada");
+    send({ appointment_date: `${form.date} ${form.hora}`, duration: Number(form.duration), service: form.service, price: form.price, professional: form.professional || settings?.profissionais?.[0] || "" }, "Marcação alterada");
   }
 
   return (
@@ -634,6 +671,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, appointments = [], onCl
           <label className="text-zinc-400">Dia<input type="date" className={field} value={form.date} onChange={change("date")} required /></label>
           <label className="text-zinc-400">Hora<input type="time" className={field} value={form.hora} onChange={change("hora")} required /></label>
         </div>
+        <Pessoa equipa={settings?.profissionais || []} className="mb-2" value={form.professional} onChange={(v) => setForm({ ...form, professional: v })} />
         <Duracao value={Number(form.duration)} onChange={(v) => setForm({ ...form, duration: v })} />
         <label className="text-zinc-400 block mb-2">Serviço<input className={field} list="servicos" maxLength={100} value={form.service} required
           onChange={(e) => {

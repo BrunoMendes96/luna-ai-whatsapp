@@ -64,7 +64,7 @@ export function replyPrompt(b, history, vagas = [], hoje = new Date()) {
 Hoje é ${DIAS[hoje.getDay()]}, ${hoje.getDate()}/${hoje.getMonth() + 1}. São ${horaDeLisboa(hoje)}.
 Morada: ${b.morada || "não informada"}
 Telefone: ${b.telefone || "não informado"}
-Horário: ${b.horario.abre} às ${b.horario.fecha}, ${b.horario.dias.map((d) => DIAS[d]).join(", ")}
+${b.profissionais?.length ? `Equipa: ${b.profissionais.join(", ")}. Se o cliente pedir alguém em específico, diz que vais confirmar com a equipa.\n` : ""}Horário: ${b.horario.abre} às ${b.horario.fecha}, ${b.horario.dias.map((d) => DIAS[d]).join(", ")}
 Fechado nestes dias: ${fechado.join(", ") || "nenhum feriado próximo"}
 Vagas livres nas próximas três semanas (dia que não aparece está fechado ou cheio; para datas mais à frente diz que vais confirmar):
 ${vagas.join("\n") || "não informadas"}
@@ -114,7 +114,10 @@ export const mergeSettings = (id, saved) => ({ horario: HORARIO, morada: "", ...
 const cruza = (a, durA, b, durB) => a < b + durB && b < a + durA;
 
 // Diz porque é que uma marcação não cabe na agenda; "" quando cabe.
-export function problemaNaMarcacao(business, quando, duracao, appointments) {
+// Sem profissional (toda a equipa, ou marcações antigas) ocupa toda a gente.
+const ocupa = (a, prof) => !prof || !a.professional || a.professional === prof;
+
+export function problemaNaMarcacao(business, quando, duracao, appointments, prof = "") {
   const [date, hora = ""] = String(quando).split(" ");
   const { dias, abre, fecha } = business.horario;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !HORA.test(hora)) return "Escolhe o dia e a hora";
@@ -125,18 +128,18 @@ export function problemaNaMarcacao(business, quando, duracao, appointments) {
   if (inicio < minutos(abre) || inicio + duracao > minutos(fecha)) return `Fica fora do horário (${abre} às ${fecha})`;
 
   const ocupada = appointments.some((a) => {
-    const outra = a.confirmed && normalizeWhen(a.appointment_date, a.created_at);
+    const outra = a.confirmed && ocupa(a, prof) && normalizeWhen(a.appointment_date, a.created_at);
     return outra && outra.startsWith(date) && cruza(inicio, duracao, minutos(outra.slice(11)), a.duration || business.horario.duracao);
   });
   return ocupada ? "Já há uma marcação nesse período. Escolhe outra hora." : "";
 }
 
-export function slotsFor(business, date, appointments) {
+export function slotsFor(business, date, appointments, prof = "") {
   const { dias, abre, fecha, duracao } = business.horario;
   const fechado = !dias.includes(new Date(`${date}T12:00:00Z`).getUTCDay()) || isHoliday(date) || business.fechados?.includes(date);
 
   const marcadas = appointments
-    .filter((a) => a.confirmed)
+    .filter((a) => a.confirmed && ocupa(a, prof))
     .map((a) => ({ a, quando: normalizeWhen(a.appointment_date, a.created_at) }))
     .filter((x) => x.quando?.startsWith(date));
 
@@ -163,7 +166,9 @@ export function nextFreeSlots(business, appointments, from = new Date()) {
   for (let i = 0; i <= 21; i++) {
     const day = new Date(from.getTime() + i * 86400000);
     const date = day.toISOString().slice(0, 10);
-    const free = slotsFor(business, date, appointments).filter((s) => s.livre && (i > 0 || s.hora > agora));
+    // Com equipa, há vaga se pelo menos uma pessoa estiver livre.
+    const porPessoa = (business.profissionais?.length ? business.profissionais : [""]).map((p) => slotsFor(business, date, appointments, p));
+    const free = [...new Set(porPessoa.flatMap((slots) => slots.filter((s) => s.livre && (i > 0 || s.hora > agora)).map((s) => s.hora)))].sort().map((hora) => ({ hora }));
     if (free.length) {
       lines.push(`${DIAS[day.getUTCDay()]} ${date.slice(8)}/${date.slice(5, 7)}: ${free.map((s) => s.hora).join(", ")}`);
     }
@@ -200,6 +205,7 @@ export function cleanSettings(body = {}) {
     morada: String(morada).slice(0, 200),
     fechados: [...new Set(fechados)].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().slice(0, 100),
     horario: { dias, abre: horario.abre, fecha: horario.fecha, duracao },
+    profissionais: [...new Set((Array.isArray(body.profissionais) ? body.profissionais : []).map((n) => String(n).trim().slice(0, 40)).filter(Boolean))].slice(0, 10),
     precos: precos.map(([nome, valor]) => {
       const n = String(nome || "").trim().slice(0, 80);
       const v = Number(String(valor).replace(",", "."));

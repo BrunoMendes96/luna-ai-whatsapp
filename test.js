@@ -133,3 +133,11 @@ const { nextFreeSlots: vagasDe } = await import("./businesses.js");
 const linhasHoje = vagasDe({ horario: { dias: [0, 1, 2, 3, 4, 5, 6], abre: "09:00", fecha: "19:00", duracao: 30 } }, [], new Date("2030-01-08T15:20:00Z"));
 assert.ok(!linhasHoje[0].includes("11:00"), "hora passada não é vaga");
 console.log("OK áudio");
+
+// Equipa: a hora de uma pessoa não ocupa a outra; o que não tem profissional ocupa todas.
+const equipa = { horario: { dias: [0, 1, 2, 3, 4, 5, 6], abre: "09:00", fecha: "19:00", duracao: 30 }, profissionais: ["Ana", "Rui"] };
+const daAna = [{ confirmed: true, appointment_date: "2030-01-08 10:00", duration: 30, professional: "Ana" }];
+assert.match(problemaNaMarcacao(equipa, "2030-01-08 10:00", 30, daAna, "Ana"), /Já há/);
+assert.equal(problemaNaMarcacao(equipa, "2030-01-08 10:00", 30, daAna, "Rui"), "");
+assert.match(problemaNaMarcacao(equipa, "2030-01-08 10:00", 30, [{ ...daAna[0], professional: null }], "Rui"), /Já há/);
+console.log("OK equipa");

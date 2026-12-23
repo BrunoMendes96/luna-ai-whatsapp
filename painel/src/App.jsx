@@ -1632,7 +1632,7 @@ function Appointments({ appointments, onEdit }) {
                 <strong className="tabular-nums text-base">{String(item.appointment_date).slice(11, 16) || formatSlot(item.appointment_date)}</strong>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold break-words">{item.customer_name || "Cliente"}</p>
-                  <p className="text-xs text-zinc-400">{item.service}{/^\d{9,}$/.test(item.phone) && <> · <a className="underline" href={`tel:+${item.phone.length === 9 ? "351" : ""}${item.phone}`}>{item.phone}</a></>}</p>
+                  <p className="text-xs text-zinc-400">{item.professional ? `${item.professional} · ` : ""}{item.service}{/^\d{9,}$/.test(item.phone) && <> · <a className="underline" href={`tel:+${item.phone.length === 9 ? "351" : ""}${item.phone}`}>{item.phone}</a></>}</p>
                 </div>
                 {Number(item.price) > 0 && <p className="text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>}
                 <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
@@ -1692,7 +1692,7 @@ function Apresentacao() {
           </div>
         </figure>
         <ul className="space-y-3 text-sm md:text-base">
-          {[["💬", "Responde a qualquer hora", "Texto, áudios e fotografias."], ["📅", "Agenda arrumada", "Uma agenda por empresa: vês quem vem hoje e fechas o almoço."], ["✋", "Tu mandas", "Podes responder tu ou desligar a IA em cada conversa."]].map(([icone, titulo, texto]) => (
+          {[["💬", "Responde a qualquer hora", "Texto, áudios e fotografias."], ["📅", "Agenda arrumada", "Uma agenda por pessoa ou sala: vês quem vem hoje e fechas o almoço."], ["✋", "Tu mandas", "Podes responder tu ou desligar a IA em cada conversa."]].map(([icone, titulo, texto]) => (
             <li key={titulo} className="flex gap-3">
               <span aria-hidden="true" className="text-2xl">{icone}</span>
               <p><strong className="block">{titulo}</strong><span className="text-zinc-400">{texto}</span></p>
@@ -1700,7 +1700,7 @@ function Apresentacao() {
           ))}
         </ul>
       </div>
-      <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial.</p>
+      <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial. <a className="underline" href="/privacidade">Privacidade e termos</a></p>
     </main>
   );
 }

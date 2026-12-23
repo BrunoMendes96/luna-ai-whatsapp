@@ -285,7 +285,7 @@ function emitRealtime(event, data) {
 }
 
 // O painel compilado é servido pelo mesmo endereço do servidor.
-app.use(express.static("painel/dist"));
+app.use(express.static("painel/dist", { extensions: ["html"] })); // /privacidade
 
 // Um vigia externo chama isto para o alojamento grátis e o Supabase não adormecerem.
 app.get("/health", async (req, res) => {
@@ -701,6 +701,9 @@ app.get("/api/media/:mediaId", async (req, res) => {
     });
   }
 });
+
+// Só vale um nome que esteja na equipa da empresa.
+const profissional = (business, nome) => (business.profissionais?.includes(nome) ? nome : "");
 
 const loginTries = limiter(10, 15 * 60 * 1000);
 const passwordTries = limiter(10, 15 * 60 * 1000);
@@ -1419,9 +1422,9 @@ async function handleIncoming(value) {
 
 app.get("/api/settings", async (req, res) => {
   try {
-    const { nome, ramo, telefone = "", whatsapp = "", morada, horario, precos, fechados = [], phoneNumberId } = await getBusiness();
+    const { nome, ramo, telefone = "", whatsapp = "", morada, horario, precos, fechados = [], profissionais = [], phoneNumberId } = await getBusiness();
     const whatsappLigado = Boolean(phoneNumberId || (companyId() === "default_company" && process.env.PHONE_NUMBER_ID));
-    res.json({ nome, ramo, telefone, whatsapp, whatsappLigado, morada, horario, precos, fechados });
+    res.json({ nome, ramo, telefone, whatsapp, whatsappLigado, morada, horario, precos, fechados, profissionais });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -1546,7 +1549,7 @@ app.get("/api/agenda", async (req, res) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "Data inválida" });
 
   try {
-    const slots = slotsFor(await getBusiness(), date, await companyAppointments());
+    const slots = slotsFor(await getBusiness(), date, await companyAppointments(), String(req.query.prof || ""));
 
     // Um atendente vê que a hora está ocupada, mas só o nome dos seus clientes.
     if (req.user.role !== "admin") {
@@ -1587,7 +1590,9 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
 
     const business = await getBusiness();
     const duration = Number(req.body.duration) || business.horario.duracao;
-    const problema = problemaNaMarcacao(business, appointment_date, duration, existing || []);
+    const professional = profissional(business, req.body.professional);
+    if (business.profissionais?.length && !professional) return res.status(400).json({ error: "Escolhe o profissional" });
+    const problema = problemaNaMarcacao(business, appointment_date, duration, existing || [], professional);
     if (problema) return res.status(400).json({ error: problema });
 
     const { error } = await supabase
@@ -1600,6 +1605,7 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
         appointment_date,
         price: Number(String(price || 0).replace(",", ".")) || 0,
         duration,
+        professional: professional || null,
         confirmed: true
       });
 
@@ -1672,12 +1678,14 @@ app.post("/api/block", requireAdmin, async (req, res) => {
     const duration = minutos(ate) - minutos(de);
     if (!(duration >= 5)) return res.status(400).json({ error: "A hora de fim tem de ser depois da de início" });
 
-    const problema = problemaNaMarcacao(await getBusiness(), `${date} ${de}`, duration, await companyAppointments());
+    const business = await getBusiness();
+    const professional = profissional(business, req.body.professional);
+    const problema = problemaNaMarcacao(business, `${date} ${de}`, duration, await companyAppointments(), professional);
     if (problema) return res.status(400).json({ error: problema.replace(" Escolhe outra hora.", "") });
 
     const { error } = await supabase.from("appointments").insert({
       company_id: companyId(), customer_name: "Indisponível", phone: "bloqueio", service: "Não atendo",
-      appointment_date: `${date} ${de}`, price: 0, duration, confirmed: true
+      appointment_date: `${date} ${de}`, price: 0, duration, professional: professional || null, confirmed: true
     });
     if (error) return res.status(500).json({ error: error.message });
 
@@ -1699,12 +1707,15 @@ app.post("/api/appointments", requireAdmin, async (req, res) => {
     if (!nome || !service || !/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(quando) || !(duration >= 5 && duration <= 720)) {
       return res.status(400).json({ error: "Preenche o nome, o serviço, a hora e a duração" });
     }
-    const problema = problemaNaMarcacao(await getBusiness(), quando, duration, await companyAppointments());
+    const business = await getBusiness();
+    const professional = profissional(business, req.body.professional);
+    if (business.profissionais?.length && !professional) return res.status(400).json({ error: "Escolhe o profissional" });
+    const problema = problemaNaMarcacao(business, quando, duration, await companyAppointments(), professional);
     if (problema) return res.status(400).json({ error: problema });
 
     const { error } = await supabase.from("appointments").insert({
       company_id: companyId(), customer_name: nome, phone: telefone.length >= 9 ? telefone : "manual", service, appointment_date: quando,
-      price: Number(String(req.body.price || 0).replace(",", ".")) || 0, duration, confirmed: true
+      price: Number(String(req.body.price || 0).replace(",", ".")) || 0, duration, professional: professional || null, confirmed: true
     });
     if (error) return res.status(500).json({ error: error.message });
 
@@ -1733,11 +1744,13 @@ app.put("/api/appointments/:id", async (req, res) => {
         return res.status(400).json({ error: "Escolhe o dia, a hora e a duração" });
       }
       // Fora do horário ou por cima de outra: avisa (409) e só guarda se a pessoa confirmar.
-      const problema = problemaNaMarcacao(business, req.body.appointment_date, duration, todas.filter((a) => a !== atual));
+      const professional = profissional(business, req.body.professional) || atual.professional || "";
+      const problema = problemaNaMarcacao(business, req.body.appointment_date, duration, todas.filter((a) => a !== atual), professional);
       if (problema && req.body.forcar !== true) return res.status(409).json({ error: problema.replace(" Escolhe outra hora.", "") });
       patch = {
         appointment_date: req.body.appointment_date,
         duration,
+        professional: professional || null,
         service: String(req.body.service || "").trim().slice(0, 100) || atual.service,
         price: Number(String(req.body.price || 0).replace(",", ".")) || 0
       };
