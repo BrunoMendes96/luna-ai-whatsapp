@@ -36,13 +36,15 @@ function combinar(escolha, patch) {
   return nova;
 }
 
+const escurecer = (rgb) => rgb?.split(" ").map((v) => Math.round(v * 0.85)).join(" ");
+
 function aplicar({ fundo, cor }) {
   const { style } = document.documentElement;
   const claro = fundo === "Branco";
   document.documentElement.toggleAttribute("data-claro", claro);
   const valores = [
     ["--bg", FUNDOS[fundo]?.[0]], ["--card", FUNDOS[fundo]?.[1]], ["--card2", FUNDOS[fundo]?.[2]],
-    ["--accent", CORES[cor]?.[0]], ["--accent-soft", CORES[cor]?.[claro ? 0 : 1]], ["--on-accent", CORES[cor]?.[2]]
+    ["--accent", CORES[cor]?.[0]], ["--accent-soft", claro ? escurecer(CORES[cor || "Castanho"]?.[0]) : CORES[cor]?.[1]], ["--on-accent", CORES[cor]?.[2]]
   ];
   for (const [nome, valor] of valores) valor ? style.setProperty(nome, valor) : style.removeProperty(nome);
 }

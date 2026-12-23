@@ -143,7 +143,7 @@ function BotaoIA({ conversation, onToggle }) {
         onToggle(conversation.phone, !off);
       }}
       aria-label={off ? "IA desligada neste contacto. Ligar" : "IA ligada neste contacto. Desligar"}
-      className={`botao-ia shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${off ? "border-red-500/50 bg-red-500/10 text-red-400" : "border-green-500/40 bg-green-500/10 text-green-400"}`}
+      className={`botao-ia shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${off ? "border-red-500/50 bg-red-500/10 text-red-400" : "border-green-500/40 bg-green-500/10 text-green-400"}`}
     >
       {off ? "IA OFF" : "IA ON"}
     </button>
@@ -175,7 +175,7 @@ function Avatar({ conversation }) {
   const firstLetter = getLeadName(conversation).charAt(0).toUpperCase();
 
   return (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-400 text-[rgb(var(--on-accent))] flex items-center justify-center text-sm font-bold border border-white/10">
+    <div className="w-10 h-10 rounded-full bg-purple-500 text-[rgb(var(--on-accent))] flex items-center justify-center text-sm font-bold border border-white/10">
       {firstLetter}
     </div>
   );
@@ -696,7 +696,7 @@ function App() {
               key={id}
               onClick={() => setView(id)}
               aria-current={view === id ? "page" : undefined}
-              className={`flex-1 min-w-0 md:flex-none rounded-xl px-1 md:px-4 py-2 text-[11px] md:text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
+              className={`flex-1 min-w-0 md:flex-none rounded-xl px-1 md:px-4 py-2 text-xs md:text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
             >
               <span className="md:hidden">{{ definicoes: "Empresa", teste: "Testar", clientes: "Clientes" }[id] || label}</span>
               <span className="hidden md:inline">{label}</span>
@@ -747,7 +747,8 @@ function App() {
         <div className="mb-5 grid grid-cols-1 lg:grid-cols-[1fr_210px] gap-3">
           <input
             type="text"
-            placeholder="Procurar por nome, telefone, observação ou mensagem..."
+            aria-label="Procurar por nome, telefone, observação ou mensagem"
+            placeholder="Procurar nome ou mensagem…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
@@ -762,13 +763,13 @@ function App() {
         <DragDropContext onDragEnd={handleDragEnd}>
           <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_460px] gap-5 mb-5">
             <div className="min-w-0">
-            <div className="grid grid-cols-3 gap-2 mb-3 md:hidden" role="group" aria-label="Estado dos contactos">
+            <div className="grid grid-cols-6 gap-2 mb-3 md:hidden [&>*]:col-span-2 [&>*:nth-child(n+4)]:col-span-3" role="group" aria-label="Estado dos contactos">
               {STATUS_OPTIONS.map((status) => (
                 <button
                   key={status}
                   onClick={() => setEstadoMovel(status)}
                   aria-pressed={estadoVisivel === status}
-                  className={`rounded-xl border px-1 py-1.5 text-[11px] leading-tight ${estadoVisivel === status ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
+                  className={`rounded-xl border px-1 py-1.5 text-xs leading-tight ${estadoVisivel === status ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
                 >
                   <span className="block text-base font-black">{visibleConversations.filter((item) => (item.status || "Novo Lead") === status).length}</span>
                   {statusLabel(status)}
@@ -976,7 +977,7 @@ function Column({
                             e.stopPropagation();
                             followUp(conversation.phone);
                           }}
-                          className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg py-2 text-xs"
+                          className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-lg py-2 text-xs"
                         >
                           Lembrar
                         </button>
@@ -1226,7 +1227,7 @@ async function handleFileUpload(event, phone) {
         <div className={`grid ${admin ? "grid-cols-3" : "grid-cols-2"} gap-2 mt-4`}>
           <button
             onClick={() => followUp(conversation.phone)}
-            className="bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-xl py-2 text-xs"
+            className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
           >
             Lembrar cliente
           </button>
@@ -1241,9 +1242,9 @@ async function handleFileUpload(event, phone) {
           {admin && (
             <button
               onClick={() => autoAssignAgent(conversation.phone)}
-              className="bg-blue-500/10 border border-blue-500/20 text-blue-300 rounded-xl py-2 text-xs"
+              className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
             >
-              Distribuir automaticamente
+              Distribuir
             </button>
           )}
         </div>
@@ -1396,11 +1397,11 @@ async function handleFileUpload(event, phone) {
           title={isRecording ? "Parar e enviar" : "Gravar áudio"}
           className={`shrink-0 w-11 h-11 rounded-xl border ${isRecording ? "bg-red-500 text-[#fff] border-red-400 animate-pulse" : "bg-red-500/20 border-red-500/20 text-red-300"}`}
         >
-          {isRecording ? "⏹" : "🎤"}
+          {isRecording ? "⏹" : (<svg aria-hidden="true" className="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>)}
         </button>
 
         <label title="Escolher ficheiro" className="shrink-0 w-11 h-11 grid place-items-center cursor-pointer rounded-xl border border-white/10">
-          <span aria-hidden="true">📎</span>
+          <svg aria-hidden="true" className="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.700 4.700L10.200 17.700a1.700 1.700 0 0 1-2.400-2.400L15.500 7.600" /></svg>
           <input
             type="file"
             aria-label="Escolher ficheiro"
