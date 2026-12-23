@@ -1537,7 +1537,7 @@ function MessageBubble({ msg }) {
     <div className={`flex ${isClient ? "justify-start" : "justify-end"}`}>
       <div
         className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm border ${
-          isClient ? "bg-zinc-800 border-zinc-700 rounded-bl-md" : "bg-purple-500/20 border-purple-500/30 rounded-br-md"
+          isClient ? "bg-zinc-800 border-zinc-700 rounded-bl-md" : "bg-purple-500/15 border-purple-500/30 rounded-br-md"
         }`}
       >
         <span className="sr-only">{isClient ? "Cliente:" : "Nós:"}</span>
