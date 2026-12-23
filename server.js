@@ -10,7 +10,7 @@ import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
 import { businesses, businessFor, replyPrompt, polir, problemaNaMarcacao, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen, dentroDaJanela } from "./businesses.js";
-import { understandMedia, formatoGravado, paraOgg } from "./media.js";
+import { understandMedia, formatoGravado, paraMp3 } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
 import { pedidoDeMarcacao } from "./appointment.js";
@@ -1228,7 +1228,9 @@ async function handleIncoming(value) {
     if (!message) {
       // Só o código e o motivo: sem o número do cliente nos registos.
       for (const { errors } of value?.statuses || []) {
-        if (errors) console.error("ERRO ENTREGA:", JSON.stringify(errors));
+        if (!errors) continue;
+        console.error("ERRO ENTREGA:", JSON.stringify(errors));
+        emitRealtime("delivery_error", { code: errors[0]?.code });
       }
       return;
     }
@@ -1758,13 +1760,14 @@ let finalName = file.originalname;
 const formato = file.mimetype === "application/octet-stream" ? "webm" : formatoGravado(file.mimetype, file.originalname);
 
 if (formato) {
-  const outputPath = `${file.path}.ogg`;
+  const outputPath = `${file.path}.mp3`;
 
-  await paraOgg(file.path, outputPath, formato);
+  await paraMp3(file.path, outputPath, formato);
 
   finalPath = outputPath;
-  finalMime = "audio/ogg";
-  finalName = "audio.ogg";
+  finalMime = "audio/mpeg";
+  finalName = "audio.mp3";
+  console.log("ÁUDIO CONVERTIDO:", file.size, "->", fs.statSync(outputPath).size, "bytes");
 
 }
 

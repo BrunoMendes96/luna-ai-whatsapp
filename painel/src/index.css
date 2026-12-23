@@ -18,6 +18,9 @@
   input:not([type="checkbox"]), select, textarea { font-size: 16px !important; }
   input:not([type="checkbox"]), select, button { min-height: 44px; }
   button.botao-ia { min-height: 30px; }
+  /* O iPhone dá largura própria a datas e horas e elas saem da caixa. */
+  input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%; }
+  button, label, select, input { touch-action: manipulation; }
   #root { padding-bottom: calc(env(safe-area-inset-bottom) + 72px); }
 }
 @tailwind components;

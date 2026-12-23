@@ -517,6 +517,8 @@ function App() {
     socket.on("disconnect", () => setSocketConnected(false));
 
     socket.on("new_message", (data) => {
+      if (data?.role !== "user") return loadConversations({ silent: true });
+
       if (interactedRef.current) {
         playBeep();
       }
@@ -537,6 +539,7 @@ function App() {
       loadConversations({ silent: true });
     });
 
+    socket.on("delivery_error", () => addToast("A Meta não entregou a última mensagem. Envia outra vez ou escreve em texto.", true));
     socket.on("conversation_updated", () => loadConversations({ silent: true }));
     socket.on("conversation_assigned", () => loadConversations({ silent: true }));
     socket.on("agents_updated", () => loadAgents());
@@ -1040,6 +1043,12 @@ function LeadPanel({
 }) {
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef(null);
+  const historicoRef = useRef(null);
+
+  useEffect(() => {
+    const caixa = historicoRef.current;
+    if (caixa) caixa.scrollTop = caixa.scrollHeight;
+  }, [conversation?.phone, conversation?.history?.length]);
   const audioChunksRef = useRef([]);
 
   if (!conversation) {
@@ -1369,7 +1378,7 @@ async function handleFileUpload(event, phone) {
             )}
           </div>
 
-          <div className="h-[320px] overflow-y-auto space-y-2 pr-1">
+          <div ref={historicoRef} className="h-[55vh] md:h-[320px] overflow-y-auto overscroll-contain space-y-2 pr-1">
             {conversation.history?.length ? (
               conversation.history.map((msg, index) => <MessageBubble key={index} msg={msg} />)
             ) : (
@@ -1379,62 +1388,46 @@ async function handleFileUpload(event, phone) {
         </div>
       </div>
 
-      <div className="p-4 border-t border-white/10 bg-[var(--bg)]">
-        <p className="text-xs text-zinc-400 mb-2">Responder WhatsApp</p>
-        <div className="flex gap-2 mt-2">
-  <button
-  onClick={() => {
-    if (isRecording) {
-      stopRecording(conversation.phone);
-    } else {
-      startRecording();
-    }
-  }}
-  className={`border px-4 py-2 rounded-xl text-xs font-bold ${
-    isRecording
-      ? "bg-red-500 text-[#fff] border-red-400 animate-pulse"
-      : "bg-red-500/20 border-red-500/20 text-red-300"
-  }`}
->
-  {isRecording ? "⏹ Parar e enviar" : "🎤 Gravar áudio"}
-</button>
-</div>
+      <div className="p-2 md:p-3 border-t border-white/10 bg-[var(--bg)] flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => (isRecording ? stopRecording(conversation.phone) : startRecording())}
+          aria-label={isRecording ? "Parar e enviar o áudio" : "Gravar áudio"}
+          title={isRecording ? "Parar e enviar" : "Gravar áudio"}
+          className={`shrink-0 w-11 h-11 rounded-xl border ${isRecording ? "bg-red-500 text-[#fff] border-red-400 animate-pulse" : "bg-red-500/20 border-red-500/20 text-red-300"}`}
+        >
+          {isRecording ? "⏹" : "🎤"}
+        </button>
 
-        <div className="my-2">
-          <label className="block cursor-pointer rounded-xl border border-white/10 px-3 py-2 text-xs text-center mb-2">
-          Escolher ficheiro
+        <label title="Escolher ficheiro" className="shrink-0 w-11 h-11 grid place-items-center cursor-pointer rounded-xl border border-white/10">
+          <span aria-hidden="true">📎</span>
           <input
             type="file"
+            aria-label="Escolher ficheiro"
             className="sr-only"
             onChange={(event) => handleFileUpload(event, conversation.phone)}
           />
         </label>
-        </div>
 
-        <div className="flex gap-2">
-          <input
-            className="flex-1 bg-[var(--card)] border border-white/10 rounded-xl p-3 text-xs"
-            placeholder="Escreve uma resposta..."
-            value={replyMessage[conversation.phone] || ""}
-            onChange={(e) =>
-              setReplyMessage((prev) => ({
-                ...prev,
-                [conversation.phone]: e.target.value
-              }))
-            }
-            onKeyDown={(e) => {
-              if (e.key === "Enter") sendManualMessage(conversation.phone);
-            }}
-          />
+        <input
+          className="flex-1 min-w-0 h-11 bg-[var(--card)] border border-white/10 rounded-xl px-3 text-xs"
+          aria-label="Resposta por WhatsApp"
+          placeholder={isRecording ? "A gravar… ⏹ para enviar" : "Escreve uma resposta…"}
+          enterKeyHint="send"
+          value={replyMessage[conversation.phone] || ""}
+          onChange={(e) => setReplyMessage((prev) => ({ ...prev, [conversation.phone]: e.target.value }))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") sendManualMessage(conversation.phone);
+          }}
+        />
 
-          <button
-  onClick={() => sendManualMessage(conversation.phone)}
-  className="bg-blue-500/20 text-blue-300 px-4 rounded-xl text-xs font-bold"
->
-  Enviar
-</button>
-
-        </div>
+        <button
+          type="button"
+          onClick={() => sendManualMessage(conversation.phone)}
+          className="shrink-0 h-11 bg-blue-500/20 text-blue-300 px-3 rounded-xl text-xs font-bold"
+        >
+          Enviar
+        </button>
       </div>
     </div>
   );
@@ -1533,7 +1526,7 @@ function ToastArea({ toasts }) {
           key={toast.id}
           className={`entra-lado bg-[var(--card)] border ${toast.erro ? "border-red-500" : "border-zinc-700"} rounded-2xl px-5 py-4 shadow-2xl`}
         >
-          <p className="font-bold text-sm">{toast.erro ? "Não deu" : "Feito"}</p>
+          {toast.erro && <p className="font-bold text-sm">Não deu</p>}
           <p className="text-zinc-300 text-sm">{toast.message}</p>
         </div>
       ))}

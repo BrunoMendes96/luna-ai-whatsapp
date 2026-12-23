@@ -168,10 +168,10 @@ export function Definicoes({ api, baseUrl, onSaved }) {
             );
           })}
         </div>
-        <div className="grid grid-cols-3 gap-2 items-end text-sm text-zinc-400">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
           <label>Abre<input type="time" className={`${field} h-11`} value={form.horario.abre} onChange={(e) => horario({ abre: e.target.value })} /></label>
           <label>Fecha<input type="time" className={`${field} h-11`} value={form.horario.fecha} onChange={(e) => horario({ fecha: e.target.value })} /></label>
-          <label>Duração normal (min)<input type="number" min="15" max="240" className={`${field} h-11`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
+          <label className="col-span-2 sm:col-span-1">Duração normal (min)<input type="number" min="15" max="240" className={`${field} h-11`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
         </div>
         <p className="text-xs text-zinc-400 mt-1 mb-3">Duração normal: quanto demora um serviço. A agenda divide o dia em horários deste tamanho.</p>
         <label className="text-sm text-zinc-400 block mb-4">

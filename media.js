@@ -5,7 +5,7 @@ import ffmpegPath from "ffmpeg-static";
 
 ffmpeg.setFfmpegPath(ffmpegPath);
 
-// O painel grava em webm (computador) ou mp4 (iPhone); o WhatsApp recebe ogg.
+// O painel grava em webm (computador) ou mp4 (iPhone); o WhatsApp recebe mp3 (a Meta recusou o ogg).
 // O formato de entrada é sempre fixo, para o ffmpeg nunca adivinhar o que o ficheiro é.
 export function formatoGravado(mime = "", nome = "") {
   if (/webm/i.test(mime) || /\.webm$/i.test(nome)) return "webm";
@@ -13,17 +13,16 @@ export function formatoGravado(mime = "", nome = "") {
   return "";
 }
 
-export function paraOgg(entrada, saida, formato) {
+export function paraMp3(entrada, saida, formato) {
   return new Promise((resolve, reject) => {
     ffmpeg(entrada)
       .inputFormat(formato)
       .noVideo()
-      .audioCodec("libopus")
+      .audioCodec("libmp3lame")
       .audioChannels(1)
-      .audioFrequency(48000)
-      .audioBitrate("32k")
-      .format("ogg")
-      .outputOptions(["-application", "voip", "-frame_duration", "20"])
+      .audioFrequency(44100)
+      .audioBitrate("64k")
+      .format("mp3")
       .on("end", resolve)
       .on("error", reject)
       .save(saida);
