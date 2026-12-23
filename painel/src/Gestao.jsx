@@ -192,7 +192,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             </select>
           ) : <input required maxLength={100} className={field} value={nova.service} onChange={campo("service")} />}</label>
           <label>Hora<input type="time" required className={`${field} h-11`} value={nova.hora} onChange={campo("hora")} /></label>
-          <label>Duração<select className={`${field} h-11 !py-0`} value={nova.duration} onChange={campo("duration")}>{[...new Set([15, 30, 45, 60, 90, 120, 180, 240, Number(nova.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
+          <label>Duração<select className={`${field} h-11 !py-0`} value={nova.duration} onChange={campo("duration")}>{[...new Set([15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, Number(nova.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
           <label className="col-span-2">Valor em euros (opcional)<input inputMode="decimal" pattern={PRECO} className={field} value={nova.price} onChange={campo("price")} /></label>
           {aviso && <p role="alert" className="col-span-2 text-red-300">{aviso}</p>}
           <button type="button" className="rounded-xl border border-white/10 py-2.5" onClick={() => { setNova(null); setAviso(""); }}>Cancelar</button>
@@ -217,7 +217,8 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
               <strong className="tabular-nums text-base">{m.appointment_date?.slice(-5) || l.de}</strong>
               <div className="flex-1 min-w-0">
                 <p className="font-bold truncate">{bloqueio ? "Não atendo" : m.customer_name}</p>
-                <p className="text-xs text-zinc-400">{bloqueio ? "Fechado por ti" : m.service}{m.duration ? ` · ${tempo(m.duration)}` : ""}</p>
+                <p className="text-xs text-zinc-400">{bloqueio ? "Fechado por ti" : m.service}{m.duration ? ` · ${tempo(m.duration)}` : ""}{equipa.length > 0 && !m.professional ? (bloqueio ? " · toda a equipa" : " · sem profissional") : ""}</p>
+                {/^\d{9,}$/.test(m.phone) && <a className="text-xs underline inline-block py-1" href={`tel:+${m.phone.length === 9 ? "351" : ""}${m.phone}`}>{m.phone}</a>}
               </div>
               {bloqueio ? admin && (
                 <button type="button" className="shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-2" onClick={() => enviar(`${baseUrl}/api/appointments/${m.id}`, { cancelar: true }, "PUT")}>Abrir</button>
@@ -236,14 +237,14 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             <button type="button" className="hora text-sm" onClick={() => escolher("13:00", "14:00")}>Almoço 13h–14h</button>
             <button type="button" className="hora text-sm" onClick={() => escolher("17:00", fim(data))}>Sair às 17h</button>
           </div>
+          {equipa.length > 1 && (
+            <label className="flex items-center gap-2 text-sm text-zinc-400 mb-2"><input type="checkbox" className="w-6 h-6" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Fechar para toda a equipa (senão, só {quem})</label>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
             <label>Das<input type="time" required className={`${field} h-11`} value={de} onChange={(e) => setDe(e.target.value)} /></label>
             <label>Até<input type="time" required className={`${field} h-11`} value={ate} onChange={(e) => setAte(e.target.value)} /></label>
             <button ref={fechar} className={`${primary} h-11 col-span-2 sm:col-span-1`}>{de && ate ? `Fechar das ${de} às ${ate}` : "Fechar horas"}</button>
           </div>
-          {equipa.length > 1 && (
-            <label className="flex items-center gap-2 text-sm text-zinc-400 mt-2"><input type="checkbox" className="w-6 h-6" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Fechar para toda a equipa (senão, só {quem})</label>
-          )}
           {aviso && !nova && <p role="alert" className="text-red-300 text-sm mt-2">{aviso}</p>}
         </form>
       )}
@@ -666,7 +667,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, appointments = [], onCl
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editar marcação">
       <form onSubmit={save} className={`${card} w-full max-w-sm max-h-full overflow-y-auto text-sm`}>
         <h2 className="font-bold mb-3">Editar marcação de {marcacao.customer_name || "cliente"}</h2>
-        {/^\d{9,}$/.test(marcacao.phone) && <p className="mb-3">Telefone: <a className="underline" href={`tel:+${marcacao.phone.length === 9 ? "351" : ""}${marcacao.phone}`}>{marcacao.phone}</a></p>}
+        {/^\d{9,}$/.test(marcacao.phone) && <p className="mb-3">Telefone: <a className="underline inline-block py-1" href={`tel:+${marcacao.phone.length === 9 ? "351" : ""}${marcacao.phone}`}>{marcacao.phone}</a></p>}
         <div className="grid grid-cols-2 gap-2 mb-2">
           <label className="text-zinc-400">Dia<input type="date" className={field} value={form.date} onChange={change("date")} required /></label>
           <label className="text-zinc-400">Hora<input type="time" className={field} value={form.hora} onChange={change("hora")} required /></label>

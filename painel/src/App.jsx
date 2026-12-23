@@ -703,7 +703,7 @@ function App() {
           {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Empresas"]] : [])].map(([id, label]) => (
             <button
               key={id}
-              onClick={() => { setView(id); if (id === "definicoes") setAbriuEmpresa(true); }}
+              onClick={() => { setView(id); window.scrollTo(0, 0); if (id === "definicoes") setAbriuEmpresa(true); }}
               aria-current={view === id ? "page" : undefined}
               className={`aba flex-1 min-w-0 md:flex-none flex items-center justify-center gap-2 rounded-xl px-1 md:px-4 py-2 text-xs md:text-sm border ${view === id ? "border-purple-500 font-bold" : "border-transparent text-zinc-400"}`}
             >
@@ -1628,13 +1628,13 @@ function Appointments({ appointments, onEdit }) {
           <h3 className="text-sm font-bold text-zinc-400 mb-2 first-letter:uppercase">{titulo(dia)}</h3>
           <ul className="space-y-2">
             {lista.map((item) => (
-              <li key={item.id} className="bloco">
+              <li key={item.id} className="bloco flex-wrap">
                 <strong className="tabular-nums text-base">{String(item.appointment_date).slice(11, 16) || formatSlot(item.appointment_date)}</strong>
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-[10rem]">
                   <p className="font-bold break-words">{item.customer_name || "Cliente"}</p>
-                  <p className="text-xs text-zinc-400">{item.professional ? `${item.professional} · ` : ""}{item.service}{/^\d{9,}$/.test(item.phone) && <> · <a className="underline" href={`tel:+${item.phone.length === 9 ? "351" : ""}${item.phone}`}>{item.phone}</a></>}</p>
+                  <p className="text-xs text-zinc-400">{item.professional ? `${item.professional} · ` : ""}{item.service}{/^\d{9,}$/.test(item.phone) && <> · <a className="underline inline-block py-1" href={`tel:+${item.phone.length === 9 ? "351" : ""}${item.phone}`}>{item.phone}</a></>}</p>
                 </div>
-                {Number(item.price) > 0 && <p className="text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>}
+                {Number(item.price) > 0 && <p className="ml-auto text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>}
                 <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
               </li>
             ))}
