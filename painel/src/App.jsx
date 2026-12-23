@@ -1687,6 +1687,10 @@ function Apresentacao() {
           ))}
         </ul>
       </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
+        <p className="text-sm text-zinc-400">ou <a className="underline" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · 926 640 029</p>
+      </div>
       <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial.</p>
     </main>
   );
