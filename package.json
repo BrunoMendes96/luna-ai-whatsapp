@@ -3,8 +3,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node test.js",
-    "demo": "node demo/run.mjs"
+    "test": "node test.js && node isolamento.test.js",
+    "demo": "node demo/run.mjs",
+    "copia": "node copia.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.1",
@@ -21,10 +22,5 @@
     "multer": "^2.1.1",
     "openai": "^4.86.1",
     "socket.io": "^4.8.3"
-  },
-  "devDependencies": {
-    "autoprefixer": "^10.5.0",
-    "postcss": "^8.5.15",
-    "tailwindcss": "^4.3.0"
   }
 }

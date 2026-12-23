@@ -42,6 +42,8 @@ conversa("351900000004", "Marta Costa", "Em Atendimento", 90, [["user", "Fazem d
   .forEach(([phone, customer_name, service, appointment_date, price, duration]) => db.appointments.push(
     { id: next++, company_id: "demo_barbearia", phone, customer_name, service, appointment_date, price, duration, confirmed: true, created_at: ha(200) }));
 
+const DB_PORT = process.env.DEMO_DB_PORT || 3998;
+
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   const table = url.pathname.split("/").pop();
@@ -50,6 +52,10 @@ http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
+    if (req.method === "POST" && table === "processed_messages" && db[table].some((r) => r.id === JSON.parse(body).id)) {
+      res.writeHead(409, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ code: "23505", message: "repetida" }));
+    }
     if (req.method === "POST") {
       if (table === "company_settings") db[table] = db[table].filter((r) => r.company_id !== JSON.parse(body).company_id);
       rows = [JSON.parse(body)].flat().map((r) => ({ id: next++, created_at: new Date().toISOString(), ...r }));
@@ -57,21 +63,22 @@ http.createServer((req, res) => {
     }
     if (req.method === "PATCH") rows.forEach((r) => Object.assign(r, JSON.parse(body)));
     if (url.searchParams.get("order")?.includes(".desc")) rows = [...rows].reverse();
+    rows = rows.slice(Number(url.searchParams.get("offset")) || 0);
     const limit = Number(url.searchParams.get("limit"));
     if (limit) rows = rows.slice(0, limit);
     const one = req.headers.accept?.includes("vnd.pgrst.object");
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify(one ? rows[0] ?? null : rows));
   });
-}).listen(3998, "127.0.0.1");
+}).listen(DB_PORT, "127.0.0.1");
 
 Object.assign(process.env, {
   SIMULATE: "1",
-  SUPABASE_URL: "http://127.0.0.1:3998",
+  SUPABASE_URL: `http://127.0.0.1:${DB_PORT}`,
   SUPABASE_KEY: "demo",
   JWT_SECRET: "demo-local",
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || "sem-chave",
-  PORT: "3000"
+  PORT: process.env.PORT || "3000"
 });
 
 await import("../server.js");

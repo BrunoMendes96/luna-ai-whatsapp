@@ -29,10 +29,8 @@ const app = express();
 const server = http.createServer(app);
 
 const io = new Server(server, {
-  cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
-  }
+  // Só o próprio endereço. PANEL_ORIGIN serve para desenvolver o painel à parte.
+  cors: { origin: process.env.PANEL_ORIGIN || false }
 });
 
 app.set("trust proxy", 1);
@@ -44,9 +42,13 @@ app.use((req, res, next) => {
     "Referrer-Policy": "no-referrer",
     "Strict-Transport-Security": "max-age=31536000"
   });
+  // A página só carrega o que vem deste servidor (o simulador da demonstração tem código na própria página).
+  if (!req.path.startsWith("/simulador")) {
+    res.set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+  }
   next();
 });
-app.use(cors());
+app.use(cors({ origin: process.env.PANEL_ORIGIN || false }));
 app.use(express.json({
   limit: "1mb",
   verify: (req, res, buffer) => {
@@ -132,10 +134,10 @@ async function companyForNumber(numberId) {
 }
 
 async function companyAppointments() {
-  const { data, error } = await supabase
+  const { data, error } = await tudo(supabase
     .from("appointments")
     .select("*")
-    .eq("company_id", companyId());
+    .eq("company_id", companyId()).order("created_at", { ascending: true }));
 
   if (error) throw error;
   return data || [];
@@ -161,11 +163,11 @@ async function ownerOf(phone) {
 }
 
 async function ownPhones(email) {
-  const { data, error } = await supabase
+  const { data, error } = await tudo(supabase
     .from("conversations")
     .select("phone, assigned_to_email")
     .eq("company_id", companyId())
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true }));
 
   if (error) throw error;
 
@@ -200,6 +202,17 @@ const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_KEY
 );
+
+// O Supabase devolve no máximo 1000 linhas por pedido: isto pede as seguintes até acabar.
+async function tudo(consulta) {
+  const data = [];
+  for (let inicio = 0; ; inicio += 1000) {
+    const parte = await consulta.range(inicio, inicio + 999);
+    if (parte.error) return parte;
+    data.push(...(parte.data || []));
+    if ((parte.data || []).length < 1000) return { data, error: null };
+  }
+}
 
 const processedMessages = new Set();
 const activeAgents = {};
@@ -312,10 +325,10 @@ async function getLeastBusyAgent() {
     return getDefaultAgent();
   }
 
-  const { data: conversations } = await supabase
+  const { data: conversations } = await tudo(supabase
     .from("conversations")
     .select("phone, assigned_to_email")
-    .eq("company_id", companyId());
+    .eq("company_id", companyId()).order("created_at", { ascending: true }));
 
   const loadByEmail = {};
 
@@ -376,18 +389,18 @@ async function getAgentsDashboard() {
 
   if (agentsError) throw agentsError;
 
-  const { data: conversations, error: conversationsError } = await supabase
+  const { data: conversations, error: conversationsError } = await tudo(supabase
     .from("conversations")
     .select("phone, status, assigned_to, assigned_to_email, unread_count")
-    .eq("company_id", companyId());
+    .eq("company_id", companyId()).order("created_at", { ascending: true }));
 
   if (conversationsError) throw conversationsError;
 
-  const { data: appointments, error: appointmentsError } = await supabase
+  const { data: appointments, error: appointmentsError } = await tudo(supabase
     .from("appointments")
     .select("phone, price, confirmed")
     .eq("company_id", companyId())
-    .eq("confirmed", true);
+    .eq("confirmed", true).order("created_at", { ascending: true }));
 
   if (appointmentsError) throw appointmentsError;
 
@@ -979,11 +992,11 @@ app.post("/api/conversations/auto-assign", requireAdmin, async (req, res) => {
 });
 
 app.get("/api/conversations", async (req, res) => {
-  const { data, error } = await supabase
+  const { data, error } = await tudo(supabase
     .from("conversations")
     .select("*")
     .eq("company_id", companyId())
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true }));
 
   if (error) {
     return res.status(500).json({
@@ -1246,6 +1259,10 @@ async function handleIncoming(value) {
     }
 
     processedMessages.add(messageId);
+
+    const { error: repetida } = await supabase.from("processed_messages").insert({ id: messageId });
+    if (repetida?.code === "23505") return;
+    if (repetida) console.error("ERRO REPETIDAS:", repetida.message); // em caso de dúvida, responde
 
     const profileName = contact?.profile?.name || "";
 
@@ -1532,11 +1549,11 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
       price
     } = req.body;
 
-    const { data: existing, error: checkError } = await supabase
+    const { data: existing, error: checkError } = await tudo(supabase
       .from("appointments")
       .select("*")
       .eq("company_id", companyId())
-      .eq("confirmed", true);
+      .eq("confirmed", true).order("created_at", { ascending: true }));
 
     if (checkError) {
       return res.status(500).json({
@@ -1663,12 +1680,12 @@ app.put("/api/appointments/:id", async (req, res) => {
 
 app.get("/api/appointments", async (req, res) => {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await tudo(supabase
       .from("appointments")
       .select("*")
       .eq("company_id", companyId())
       .eq("confirmed", true)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }));
 
     if (error) {
       return res.status(500).json({
