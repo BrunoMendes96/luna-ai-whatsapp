@@ -313,9 +313,11 @@ export function Clientes({ api, baseUrl }) {
 
 export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone }) {
   const settings = useApi(api, `${baseUrl}/api/settings`);
-  const [date, setDate] = useState(today);
+  // Já vem com o dia e a hora que o cliente pediu; a pessoa confirma ou muda.
+  const pedido = conversation.pedido || {};
+  const [date, setDate] = useState(() => (pedido.data >= today() ? pedido.data : today()));
   const agenda = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
-  const [hora, setHora] = useState("");
+  const [hora, setHora] = useState(() => (pedido.data && pedido.data < today() ? "" : pedido.hora || ""));
   const [servico, setServico] = useState("");
   const [duracao, setDuracao] = useState("");
   const [price, setPrice] = useState("");

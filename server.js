@@ -16,7 +16,7 @@ import { businesses, businessFor, replyPrompt, polir, problemaNaMarcacao, mergeS
 import { understandMedia } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
-import { detectAppointment } from "./appointment.js";
+import { pedidoDeMarcacao } from "./appointment.js";
 import {
   signSession, signMedia, verifyToken, requireAuth, requireAdmin,
   isHash, isWeak, checkPassword, hashPassword, withoutPassword, validSignature, isInline, limiter
@@ -1041,6 +1041,7 @@ app.get("/api/conversations", async (req, res) => {
   });
 
   const list = Object.values(grouped);
+  for (const item of list) item.pedido = pedidoDeMarcacao(item.history);
 
   res.json(
     req.user.role === "admin"
@@ -1297,6 +1298,20 @@ async function handleIncoming(value) {
       assignedAgent
     });
 
+    // "Em Atendimento" é a pessoa a tratar do cliente: a IA fica calada até o tirarem de lá.
+    const { data: primeira } = await supabase
+      .from("conversations")
+      .select("status")
+      .eq("company_id", companyId())
+      .eq("phone", from)
+      .order("created_at", { ascending: true })
+      .limit(1);
+
+    if (primeira?.[0]?.status === "Em Atendimento") {
+      emitRealtime("typing", { phone: from, typing: false });
+      return;
+    }
+
     const history = await getHistory(from);
 
     const response = await openai.responses.create({
@@ -1312,9 +1327,9 @@ async function handleIncoming(value) {
       "Obrigada pela mensagem 😊 Vou verificar e já te respondo."
     );
 
-    const appointment = detectAppointment(userText);
+    const pedido = pedidoDeMarcacao(history);
 
-    if (appointment) {
+    if (pedido.novo && pedido.data && pedido.hora) {
       await supabase
         .from("conversations")
         .update({

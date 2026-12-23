@@ -890,7 +890,7 @@ function Column({
 
                       <div className="mb-2">
                         <p className="text-xs truncate">{getLastMessage(conversation)}</p>
-                        <p className="text-xs text-zinc-400 mt-0.5">{getLastMessageTime(conversation)}</p>
+                        <p className="text-xs text-zinc-400 mt-0.5">{getLastMessageTime(conversation)}{status === "Em Atendimento" && " · IA em pausa"}</p>
                       </div>
 
                       {conversation.summary && (
