@@ -1626,7 +1626,7 @@ function Appointments({ appointments, onEdit }) {
                 <strong className="tabular-nums text-base">{String(item.appointment_date).slice(11, 16) || formatSlot(item.appointment_date)}</strong>
                 <div className="flex-1 min-w-0">
                   <p className="font-bold break-words">{item.customer_name || "Cliente"}</p>
-                  <p className="text-xs text-zinc-400">{item.service}<span className="hidden sm:inline"> · {item.phone}</span></p>
+                  <p className="text-xs text-zinc-400">{item.service}{item.phone !== "manual" && <span className="hidden sm:inline"> · {item.phone}</span>}</p>
                 </div>
                 <p className="text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>
                 <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
@@ -1664,6 +1664,7 @@ function Apresentacao() {
       <p className="mt-4 text-base md:text-lg text-zinc-400 max-w-xl">A assistente para barbearias, estúdios de tatuagem, salões e clínicas de estética: responde aos clientes, anota o dia e a hora que pedem e tu confirmas com um toque.</p>
 
       <p className="mt-5 text-base"><strong className="text-2xl">49 € por mês</strong> <span className="text-zinc-400">por empresa · 39,99 € nos primeiros 3 meses</span></p>
+      <p className="mt-1 text-sm font-bold">7 dias grátis · instalação incluída · sem fidelização, cancelas quando quiseres</p>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
         <p className="text-sm text-zinc-400">ou <a className="underline" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · <a className="underline" href="tel:+351926640029">926 640 029</a></p>

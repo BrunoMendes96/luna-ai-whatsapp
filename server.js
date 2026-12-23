@@ -1688,6 +1688,32 @@ app.post("/api/block", requireAdmin, async (req, res) => {
   }
 });
 
+// Cliente que ligou ou apareceu: entra na agenda sem WhatsApp nem mensagem.
+app.post("/api/appointments", requireAdmin, async (req, res) => {
+  try {
+    const nome = String(req.body.customer_name || "").trim().slice(0, 100);
+    const service = String(req.body.service || "").trim().slice(0, 100);
+    const quando = String(req.body.appointment_date || "");
+    const duration = Number(req.body.duration);
+    if (!nome || !service || !/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(quando) || !(duration >= 5 && duration <= 720)) {
+      return res.status(400).json({ error: "Preenche o nome, o serviço, a hora e a duração" });
+    }
+    const problema = problemaNaMarcacao(await getBusiness(), quando, duration, await companyAppointments());
+    if (problema) return res.status(400).json({ error: problema });
+
+    const { error } = await supabase.from("appointments").insert({
+      company_id: companyId(), customer_name: nome, phone: "manual", service, appointment_date: quando,
+      price: Number(String(req.body.price || 0).replace(",", ".")) || 0, duration, confirmed: true
+    });
+    if (error) return res.status(500).json({ error: error.message });
+
+    emitRealtime("appointment_confirmed", { phone: "manual" });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Mudar dia, hora, duração, serviço ou valor; ou "cancelar" (não veio/desmarcou): fica guardada mas deixa de contar.
 app.put("/api/appointments/:id", async (req, res) => {
   try {
