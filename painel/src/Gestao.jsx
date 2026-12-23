@@ -102,7 +102,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
   const [nova, setNova] = useState(null);
   const tabela = useApi(api, `${baseUrl}/api/settings`).data?.precos || [];
   const campo = (nome) => (e) => setNova({ ...nova, [nome]: e.target.value });
-  const marcar = (hora = "") => setNova({ hora, customer_name: "", service: "", duration: "30", price: "" });
+  const marcar = (hora = "") => setNova({ hora, customer_name: "", phone: "", service: "", duration: "30", price: "" });
   async function guardarNova(e) {
     e.preventDefault();
     const { hora, ...resto } = nova;
@@ -158,8 +158,9 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
         <form onSubmit={guardarNova} className="mb-3 rounded-2xl border border-white/10 bg-[var(--card2)] p-3 grid grid-cols-2 gap-2 text-sm text-zinc-400 [&>label]:min-w-0">
           <p className="col-span-2 font-bold text-white">Nova marcação neste dia</p>
           <label className="col-span-2">Nome<input autoFocus required maxLength={100} className={field} value={nova.customer_name} onChange={campo("customer_name")} /></label>
+          <label className="col-span-2">Telefone (opcional)<input type="tel" maxLength={20} className={field} value={nova.phone} onChange={campo("phone")} /></label>
           <label className="col-span-2">Serviço{tabela.length ? (
-            <select required className={`${field} h-11`} value={nova.service}
+            <select required className={`${field} h-11 !py-0`} value={nova.service}
               onChange={(e) => {
                 const preco = tabela.find(([n]) => n === e.target.value)?.[1];
                 setNova({ ...nova, service: e.target.value, price: preco === undefined ? "" : comVirgula(preco), duration: String(duracaoDe(appointments, e.target.value) || nova.duration) });
@@ -169,7 +170,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             </select>
           ) : <input required maxLength={100} className={field} value={nova.service} onChange={campo("service")} />}</label>
           <label>Hora<input type="time" required className={`${field} h-11`} value={nova.hora} onChange={campo("hora")} /></label>
-          <label>Duração<select className={`${field} h-11`} value={nova.duration} onChange={campo("duration")}>{[...new Set([15, 30, 45, 60, 90, 120, 180, 240, Number(nova.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
+          <label>Duração<select className={`${field} h-11 !py-0`} value={nova.duration} onChange={campo("duration")}>{[...new Set([15, 30, 45, 60, 90, 120, 180, 240, Number(nova.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
           <label className="col-span-2">Valor em euros (opcional)<input inputMode="decimal" pattern={PRECO} className={field} value={nova.price} onChange={campo("price")} /></label>
           {aviso && <p role="alert" className="col-span-2 text-red-300">{aviso}</p>}
           <button type="button" className="rounded-xl border border-white/10 py-2.5" onClick={() => { setNova(null); setAviso(""); }}>Cancelar</button>
@@ -599,6 +600,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const change = (name) => (e) => setForm({ ...form, [name]: e.target.value });
+  const tabela = useApi(api, `${baseUrl}/api/settings`).data?.precos || [];
 
   async function send(body, message) {
     setBusy(true);
@@ -630,7 +632,12 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
           <label className="text-zinc-400">Hora<input type="time" className={field} value={form.hora} onChange={change("hora")} required /></label>
         </div>
         <Duracao value={Number(form.duration)} onChange={(v) => setForm({ ...form, duration: v })} />
-        <label className="text-zinc-400 block mb-2">Serviço<input className={field} maxLength={100} value={form.service} onChange={change("service")} required /></label>
+        <label className="text-zinc-400 block mb-2">Serviço<input className={field} list="servicos" maxLength={100} value={form.service} required
+          onChange={(e) => {
+            const preco = tabela.find(([n]) => n === e.target.value)?.[1];
+            setForm({ ...form, service: e.target.value, ...(preco === undefined ? {} : { price: comVirgula(preco) }) });
+          }} /></label>
+        <datalist id="servicos">{tabela.map(([n, v]) => <option key={n} value={n}>{euros(v)}</option>)}</datalist>
         <label className="text-zinc-400 block mb-3">Valor em euros<input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={form.price} onChange={change("price")} required /></label>
         <p className="text-xs text-zinc-400 mb-3">O cliente não recebe mensagem automática: avisa-o se mudares a hora.</p>
         {error && <p role="alert" className="text-red-300 mb-2">{error}</p>}

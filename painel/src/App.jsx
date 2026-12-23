@@ -1691,7 +1691,7 @@ function Apresentacao() {
           </div>
         </figure>
         <ul className="space-y-3 text-sm md:text-base">
-          {[["💬", "Responde a qualquer hora", "Texto, áudios e fotografias."], ["📅", "Agenda arrumada", "Vês quem vem hoje e fechas o almoço num toque."], ["✋", "Tu mandas", "Podes responder tu ou desligar a IA em cada conversa."]].map(([icone, titulo, texto]) => (
+          {[["💬", "Responde a qualquer hora", "Texto, áudios e fotografias."], ["📅", "Agenda arrumada", "Uma agenda por empresa: vês quem vem hoje e fechas o almoço."], ["✋", "Tu mandas", "Podes responder tu ou desligar a IA em cada conversa."]].map(([icone, titulo, texto]) => (
             <li key={titulo} className="flex gap-3">
               <span aria-hidden="true" className="text-2xl">{icone}</span>
               <p><strong className="block">{titulo}</strong><span className="text-zinc-400">{texto}</span></p>

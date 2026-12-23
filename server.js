@@ -1694,6 +1694,7 @@ app.post("/api/appointments", requireAdmin, async (req, res) => {
     const nome = String(req.body.customer_name || "").trim().slice(0, 100);
     const service = String(req.body.service || "").trim().slice(0, 100);
     const quando = String(req.body.appointment_date || "");
+    const telefone = String(req.body.phone || "").replace(/\D/g, "").slice(0, 15);
     const duration = Number(req.body.duration);
     if (!nome || !service || !/^\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d$/.test(quando) || !(duration >= 5 && duration <= 720)) {
       return res.status(400).json({ error: "Preenche o nome, o serviço, a hora e a duração" });
@@ -1702,7 +1703,7 @@ app.post("/api/appointments", requireAdmin, async (req, res) => {
     if (problema) return res.status(400).json({ error: problema });
 
     const { error } = await supabase.from("appointments").insert({
-      company_id: companyId(), customer_name: nome, phone: "manual", service, appointment_date: quando,
+      company_id: companyId(), customer_name: nome, phone: telefone.length >= 9 ? telefone : "manual", service, appointment_date: quando,
       price: Number(String(req.body.price || 0).replace(",", ".")) || 0, duration, confirmed: true
     });
     if (error) return res.status(500).json({ error: error.message });
