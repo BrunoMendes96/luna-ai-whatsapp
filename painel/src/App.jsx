@@ -461,7 +461,11 @@ function App() {
   async function handleDragEnd(result) {
     if (!result.destination || result.destination.droppableId === result.source.droppableId) return;
 
-    if (await updateStatus(result.draggableId, result.destination.droppableId)) addToast("Contacto movido");
+    // O cartão fica logo onde foi largado; se o servidor recusar, volta a ler o estado verdadeiro.
+    const status = result.destination.droppableId;
+    setConversations((lista) => lista.map((c) => (c.phone === result.draggableId ? { ...c, status, last_activity: new Date().toISOString() } : c)));
+    if (await updateStatus(result.draggableId, status)) addToast("Contacto movido");
+    else loadConversations({ silent: true });
   }
 
   async function login(e) {
