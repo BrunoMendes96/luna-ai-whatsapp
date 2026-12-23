@@ -57,7 +57,7 @@ function horaAceite(texto, anterior) {
 
 function paraHora(achado, texto) {
   const [, h, min = "00"] = achado.match(/(\d{1,2})(?:\s*[h:]\s*(\d{2}))?/);
-  const tarde = /da (tarde|noite)/.test(texto) || (Number(h) >= 1 && Number(h) < 8 && !/da manhã/.test(texto));
+  const tarde = /da (tarde|noite)/.test(texto) || (!h.startsWith("0") && Number(h) >= 1 && Number(h) < 8 && !/da manhã/.test(texto));
   const hora = Number(h) < 12 && tarde ? Number(h) + 12 : Number(h);
   return hora < 24 && Number(min) < 60 ? `${dois(hora)}:${min}` : "";
 }
@@ -70,7 +70,7 @@ function acharServico(message) {
   if (message.includes("tattoo") || message.includes("tatuagem")) service = "Tattoo";
   if (message.includes("estética") || message.includes("estetica")) service = "Estética";
   if (/unhas?|verniz|manicure/.test(message)) service = "Unhas";
-  if (message.includes("sobrancelha")) service = "Sobrancelhas";
+  if (!service && message.includes("sobrancelha")) service = "Sobrancelhas";
   if (message.includes("pestana")) service = "Pestanas";
   return service;
 }

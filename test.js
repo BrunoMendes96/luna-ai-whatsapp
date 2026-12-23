@@ -96,6 +96,8 @@ console.log("OK 24 horas");
 const { pedidoDeMarcacao } = await import("./appointment.js");
 const cliente = (content, created_at = "2030-01-07T10:00:00Z") => ({ role: "user", content, created_at }); // segunda-feira
 assert.deepEqual(pedidoDeMarcacao([cliente("Pode ser amanhã?"), cliente("Às 10h")]), { data: "2030-01-08", hora: "10:00", novo: true });
+assert.equal(pedidoDeMarcacao([cliente("amanhã às 07:30")]).hora, "07:30");
+assert.equal(pedidoDeMarcacao([cliente("piercing na sobrancelha amanhã às 15h")]).servico, "Piercing");
 assert.deepEqual(pedidoDeMarcacao([cliente("quinta às 3 da tarde")]), { data: "2030-01-10", hora: "15:00", novo: true });
 assert.equal(pedidoDeMarcacao([cliente("dia 3 às 17h30")]).data, "2030-02-03");
 assert.equal(pedidoDeMarcacao([cliente("amanhã às 10h"), cliente("obrigado")]).novo, false);
