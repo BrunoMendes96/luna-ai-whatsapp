@@ -1407,7 +1407,8 @@ async function handleFileUpload(event, phone) {
             <p className="text-xs text-green-400 italic animate-pulse mb-2">a escrever…</p>
           )}
 
-          <div ref={historicoRef} className="h-[55vh] md:h-[320px] overflow-y-auto overscroll-contain space-y-2 pr-1">
+          {/* "relative": sem ele, o texto escondido das bolhas (sr-only) estica o painel inteiro. */}
+          <div ref={historicoRef} className="relative h-[55vh] md:h-[320px] overflow-y-auto overscroll-contain space-y-2 pr-1">
             {conversation.history?.length ? (
               conversation.history.map((msg, index) => <MessageBubble key={index} msg={msg} />)
             ) : (
