@@ -202,6 +202,8 @@ function App() {
   const [loginLoading, setLoginLoading] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [mustChange, setMustChange] = useState(false);
+  // A entrada pode estar deslizada até ao formulário; o painel abre sempre no topo.
+  useEffect(() => { window.scrollTo(0, 0); }, [Boolean(session)]);
 
   const [conversations, setConversations] = useState([]);
   const [appointments, setAppointments] = useState([]);
@@ -637,7 +639,7 @@ function App() {
           <label className="flex items-center gap-2 mb-2 py-3 text-sm text-zinc-400">
             <input
               type="checkbox"
-              className="w-5 h-5"
+              className="w-6 h-6"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
@@ -1031,7 +1033,7 @@ function Column({
                       </div>
 
                       <select
-                        aria-label={`Estado de ${conversation.name || conversation.phone}`}
+                        aria-label={`Estado de ${conversation.customer_name || conversation.profile_name || conversation.phone}`}
                         className="w-full bg-[var(--bg)] border border-white/10 rounded-lg p-1.5 text-xs"
                         value={conversation.status || "Novo Lead"}
                         onClick={(e) => e.stopPropagation()}

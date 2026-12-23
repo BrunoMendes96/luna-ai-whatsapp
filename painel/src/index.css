@@ -120,6 +120,9 @@ html { scroll-behavior: smooth; }
 .fala-cliente ~ .fala-cliente { animation-delay: 1.6s; }
 .fala-aviso { align-self: stretch; max-width: none; text-align: center; border: 1px dashed rgb(var(--accent-soft) / .7); animation-delay: 2.3s; }
 
+/* Janelas mais altas que o ecrã deslizam por dentro, para os botões nunca ficarem de fora. */
+[role="dialog"][aria-modal="true"] > form { max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+
 /* Marca e nome da empresa. */
 .marca { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; font-weight: 900; font-size: 26px; color: #fff; background: linear-gradient(150deg, rgb(var(--accent-soft)), rgb(var(--accent)) 55%, color-mix(in srgb, rgb(var(--accent)) 60%, #000)); box-shadow: inset 0 2px 0 rgb(255 255 255 / .35), inset 0 -4px 8px rgb(0 0 0 / .25), 0 12px 24px -10px rgb(var(--accent) / .9); text-shadow: 0 2px 3px rgb(0 0 0 / .35); }
 .titulo { background: linear-gradient(100deg, rgb(var(--ink)) 15%, rgb(var(--accent-soft))); -webkit-background-clip: text; background-clip: text; color: transparent; }

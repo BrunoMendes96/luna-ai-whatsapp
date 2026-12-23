@@ -475,7 +475,9 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   // Sem lista de preços escreve-se o serviço; com lista, o valor do select tem de ser um dos nomes.
   const semLista = settings.data && !precos.length;
   const parecido = precos.find(([n]) => pedido.zona && n.toLowerCase().includes(pedido.zona))?.[0];
-  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : parecido || "";
+  // Sem zona, serve o único preço que tenha o nome do serviço pedido.
+  const doServico = pedido.servico ? precos.filter(([n]) => n.toLowerCase().includes(pedido.servico.toLowerCase())) : [];
+  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : parecido || (doServico.length === 1 ? doServico[0][0] : "");
   const demora = duracao === "" ? settings.data?.horario.duracao || 60 : Number(duracao);
   const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
@@ -501,7 +503,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Confirmar marcação">
       <form onSubmit={confirm} className={`${card} w-full max-w-sm space-y-3`}>
-        <h2 className="font-bold text-lg">Confirmar marcação de {conversation.name || conversation.phone}</h2>
+        <h2 className="font-bold text-lg">Confirmar marcação de {conversation.customer_name || conversation.profile_name || conversation.phone}</h2>
         <p className="text-xs text-zinc-400">Ao confirmar, o cliente recebe uma mensagem no WhatsApp.</p>
         {pedido.servico && <p className="text-sm">O cliente pediu: <strong>{pedido.servico} {pedido.zona}</strong></p>}
         {semLista ? (
