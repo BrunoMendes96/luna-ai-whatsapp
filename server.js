@@ -825,11 +825,16 @@ app.get("/api/agents", async (req, res) => {
 app.post("/api/agents", requireAdmin, async (req, res) => {
   try {
     const { name, email, role = "agent" } = req.body;
+    const password = String(req.body.password || "").trim();
 
     if (!name || !email || !["admin", "agent"].includes(role)) {
       return res.status(400).json({
         error: "Nome e email são obrigatórios"
       });
+    }
+
+    if (isWeak(password)) {
+      return res.status(400).json({ error: "A palavra-passe precisa de 8 ou mais caracteres" });
     }
 
     const { data, error } = await supabase
@@ -838,6 +843,7 @@ app.post("/api/agents", requireAdmin, async (req, res) => {
         company_id: companyId(),
         name,
         email,
+        password: await hashPassword(password),
         role,
         active: true,
         online: false
