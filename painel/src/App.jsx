@@ -752,6 +752,7 @@ function App() {
             api={authFetch}
             baseUrl={API_URL}
             conversation={confirming}
+            appointments={appointments}
             onClose={() => setConfirming(null)}
             onDone={(message) => {
               setConfirming(null);

@@ -48,6 +48,9 @@ function linhas(slots) {
   return lista;
 }
 
+// Quanto demorou a última marcação deste serviço (a lista vem da mais recente para a mais antiga).
+const duracaoDe = (lista, servico) => lista.find((a) => a.service === servico && a.duration)?.duration;
+
 const today = () => new Date().toLocaleDateString("sv-SE");
 const outroDia = (date, n) => {
   const d = new Date(`${date}T12:00:00`);
@@ -159,14 +162,14 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             <select required className={`${field} h-11`} value={nova.service}
               onChange={(e) => {
                 const preco = tabela.find(([n]) => n === e.target.value)?.[1];
-                setNova({ ...nova, service: e.target.value, price: preco === undefined ? "" : comVirgula(preco) });
+                setNova({ ...nova, service: e.target.value, price: preco === undefined ? "" : comVirgula(preco), duration: String(duracaoDe(appointments, e.target.value) || nova.duration) });
               }}>
               <option value="">Escolhe o serviço</option>
               {tabela.map(([n, v]) => <option key={n} value={n}>{n} ({euros(v)})</option>)}
             </select>
           ) : <input required maxLength={100} className={field} value={nova.service} onChange={campo("service")} />}</label>
           <label>Hora<input type="time" required className={`${field} h-11`} value={nova.hora} onChange={campo("hora")} /></label>
-          <label>Duração<select className={`${field} h-11`} value={nova.duration} onChange={campo("duration")}>{[15, 30, 45, 60, 90, 120, 180, 240].map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
+          <label>Duração<select className={`${field} h-11`} value={nova.duration} onChange={campo("duration")}>{[...new Set([15, 30, 45, 60, 90, 120, 180, 240, Number(nova.duration)])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
           <label className="col-span-2">Valor em euros (opcional)<input inputMode="decimal" pattern={PRECO} className={field} value={nova.price} onChange={campo("price")} /></label>
           {aviso && <p role="alert" className="col-span-2 text-red-300">{aviso}</p>}
           <button type="button" className="rounded-xl border border-white/10 py-2.5" onClick={() => { setNova(null); setAviso(""); }}>Cancelar</button>
@@ -491,7 +494,7 @@ export function Clientes({ api, baseUrl }) {
   );
 }
 
-export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone }) {
+export function ConfirmarMarcacao({ api, baseUrl, conversation, appointments = [], onClose, onDone }) {
   const settings = useApi(api, `${baseUrl}/api/settings`);
   // Já vem com o dia e a hora que o cliente pediu; a pessoa confirma ou muda.
   const pedido = conversation.pedido || {};
@@ -517,7 +520,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : parecido || (doServico.length === 1 ? doServico[0][0] : falado || "");
   const tabelado = precos.find(([n]) => n === escolhido)?.[1];
   const valor = price === null ? (tabelado === undefined ? "" : comVirgula(tabelado)) : price;
-  const demora = duracao === "" ? settings.data?.horario.duracao || 60 : Number(duracao);
+  const demora = duracao === "" ? duracaoDe(appointments, escolhido) || settings.data?.horario.duracao || 60 : Number(duracao);
   const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
   async function confirm(e) {
