@@ -209,6 +209,7 @@ function App() {
   const [view, setView] = useState("conversas");
   const [estadoMovel, setEstadoMovel] = useState("");
   const [confirming, setConfirming] = useState(null);
+  const [abriuEmpresa, setAbriuEmpresa] = useState(false);
 
   const interactedRef = useRef(false);
   const lastMessageCountRef = useRef(0);
@@ -686,7 +687,7 @@ function App() {
           <div className="flex gap-2 items-start shrink-0">
             <Aparencia />
           <button
-            onClick={logout}
+            onClick={() => window.confirm("Queres mesmo sair?") && logout()}
             className="bg-red-500/10 border border-red-500/40 text-red-400 px-4 py-2 rounded-xl text-sm"
           >
             Sair
@@ -698,7 +699,7 @@ function App() {
           {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Empresas"]] : [])].map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setView(id)}
+              onClick={() => { setView(id); if (id === "definicoes") setAbriuEmpresa(true); }}
               aria-current={view === id ? "page" : undefined}
               className={`flex-1 min-w-0 md:flex-none rounded-xl px-1 md:px-4 py-2 text-xs md:text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
             >
@@ -714,8 +715,11 @@ function App() {
             <Appointments appointments={visibleAppointments} onEdit={setEditing} />
           </>
         )}
-        {view === "definicoes" && (
-          <Definicoes api={authFetch} baseUrl={API_URL} onSaved={() => addToast("Dados guardados")} />
+        {/* Depois de aberta fica escondida: mudar de separador não apaga o que ainda não foi guardado. */}
+        {(view === "definicoes" || abriuEmpresa) && (
+          <div hidden={view !== "definicoes"}>
+            <Definicoes api={authFetch} baseUrl={API_URL} onSaved={() => addToast("Dados guardados")} />
+          </div>
         )}
         {view === "teste" && <Experimentar api={authFetch} baseUrl={API_URL} />}
         {view === "clientes" && currentUser?.owner && <Clientes api={authFetch} baseUrl={API_URL} />}
@@ -919,7 +923,7 @@ function Column({
             <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{filtered.length}</span>
           </div>
 
-          <div className="lista min-h-[120px] max-h-[60vh] md:h-[280px] overflow-y-auto p-2 space-y-2">
+          <div className="lista min-h-[120px] max-h-[60vh] md:h-[max(520px,65vh)] overflow-y-auto p-2 space-y-2">
             {filtered.map((conversation, index) => {
               const isSelected = selectedConversation?.phone === conversation.phone;
 

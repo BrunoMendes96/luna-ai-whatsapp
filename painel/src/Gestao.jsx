@@ -32,6 +32,11 @@ function Duracao({ value, onChange }) {
 }
 
 const today = () => new Date().toLocaleDateString("sv-SE");
+const outroDia = (date, n) => {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("sv-SE");
+};
 
 export function formatSlot(value = "") {
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})$/);
@@ -71,18 +76,22 @@ export function Agenda({ api, baseUrl, appointments, onEdit }) {
 
   return (
     <section className={card}>
-      <label className="text-sm text-zinc-400 block mb-4 max-w-[220px]">
-        Dia
-        <input type="date" className={`${field} mt-1`} value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
+      <div className="flex items-end gap-2 mb-4 max-w-[340px]">
+        <button type="button" aria-label="Dia anterior" className="shrink-0 w-11 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, -1))}>‹</button>
+        <label className="text-sm text-zinc-400 block flex-1 min-w-0">
+          Dia
+          <input type="date" className={`${field} mt-1 h-11`} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        </label>
+        <button type="button" aria-label="Dia seguinte" className="shrink-0 w-11 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, 1))}>›</button>
+      </div>
       {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
       {data && data.length === 0 && <p className="text-zinc-400 text-sm">Fechado neste dia.</p>}
       <ul className="space-y-2">
-        {data?.map((slot, i) => (
-          <li key={`${slot.hora}-${slot.marcacao?.id || ""}`} className={`flex gap-4 rounded-xl border px-3 text-sm ${slot.livre ? "py-1.5 border-white/10" : "py-3"} ${slot.livre ? "" : "border-purple-500 bg-purple-500/10"}`}>
+        {data?.map((slot, i) => slot.livre ? null : (
+          <li key={`${slot.hora}-${slot.marcacao?.id || ""}`} className="flex gap-4 rounded-xl border px-3 py-3 text-sm border-purple-500 bg-purple-500/10">
             <strong className="w-12">{slot.hora}</strong>
-            <span className={slot.livre ? "text-zinc-400" : ""}>
-              {slot.livre ? "Livre" : `${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
+            <span>
+              {`${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
             </span>
             {slot.marcacao?.id && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
               <button type="button" className="ml-auto self-center shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-1.5" aria-label={`Editar a marcação de ${slot.marcacao.customer_name}`} onClick={() => onEdit(slot.marcacao)}>
@@ -92,6 +101,9 @@ export function Agenda({ api, baseUrl, appointments, onEdit }) {
           </li>
         ))}
       </ul>
+      {data?.some((s) => s.livre) && (
+        <p className="text-sm text-zinc-400 mt-3">Horas livres: {data.filter((s) => s.livre).map((s) => s.hora).join(", ")}</p>
+      )}
     </section>
   );
 }
