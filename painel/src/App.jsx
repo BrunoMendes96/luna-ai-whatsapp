@@ -1468,7 +1468,7 @@ function InfoBox({ label, value }) {
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-function LeitorAudio({ src }) {
+function LeitorAudio({ src, hora }) {
   const audio = useRef(null);
   const [tocar, setTocar] = useState(false);
   const [agora, setAgora] = useState(0);
@@ -1479,7 +1479,7 @@ function LeitorAudio({ src }) {
   if (falhou) return <p className="text-zinc-400 italic">Áudio indisponível</p>;
 
   return (
-    <div className="flex items-center gap-2 w-[190px] max-w-full">
+    <div className="flex items-center gap-2 w-[170px] max-w-full">
       <audio
         ref={audio}
         src={src}
@@ -1496,12 +1496,13 @@ function LeitorAudio({ src }) {
         type="button"
         aria-label={tocar ? "Pausar áudio" : "Ouvir áudio"}
         onClick={() => (tocar ? audio.current.pause() : audio.current.play().catch(() => setFalhou(true)))}
-        className="botao-audio shrink-0 w-8 h-8 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]"
+        className="botao-audio relative after:absolute after:-inset-2 after:content-[''] shrink-0 w-7 h-7 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]"
       >
-        <svg aria-hidden="true" className="mx-auto" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" className="mx-auto" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
           {tocar ? <path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" /> : <path d="M8 5v14l11-7z" />}
         </svg>
       </button>
+      <div className="flex-1 min-w-0">
       <input
         type="range"
         aria-label="Posição no áudio"
@@ -1513,10 +1514,14 @@ function LeitorAudio({ src }) {
           audio.current.currentTime = Number(e.target.value);
           setAgora(Number(e.target.value));
         }}
-        className="barra-audio flex-1 min-w-0"
+        className="barra-audio block w-full"
         style={{ "--p": `${(Math.min(agora, total || 1) / (total || 1)) * 100}%` }}
       />
-      <span className="shrink-0 text-xs text-zinc-400 tabular-nums">{mmss(agora || total)}</span>
+      <div className="flex justify-between text-xs leading-none text-zinc-400 tabular-nums">
+        <span>{mmss(agora || total)}</span>
+        <span>{hora}</span>
+      </div>
+      </div>
     </div>
   );
 }
@@ -1541,7 +1546,7 @@ function MessageBubble({ msg }) {
           <img src={mediaUrl(msg.media_url)} className="mb-1 rounded-xl max-h-64" alt={isClient ? "Fotografia do cliente" : "Fotografia enviada"} />
         )}
 
-        {msg.type === "audio" && temMedia && <LeitorAudio src={mediaUrl(msg.media_url)} />}
+        {msg.type === "audio" && temMedia && <LeitorAudio src={mediaUrl(msg.media_url)} hora={formatTime(msg.created_at)} />}
 
         {msg.type === "document" && temMedia && (
           <a href={mediaUrl(msg.media_url)} target="_blank" rel="noreferrer" className="underline block">
@@ -1552,7 +1557,7 @@ function MessageBubble({ msg }) {
         {/* A transcrição serve à IA; aqui ouve-se o áudio. */}
         {texto && !(msg.type === "audio" && temMedia) && <p className="break-words">{texto}</p>}
 
-        <span className={`block text-right text-xs text-zinc-400 ${msg.type === "audio" && temMedia ? "-mt-1.5" : "mt-0.5"}`}>{formatTime(msg.created_at)}</span>
+        {!(msg.type === "audio" && temMedia) && <span className="block text-right text-xs text-zinc-400 mt-0.5">{formatTime(msg.created_at)}</span>}
       </div>
     </div>
   );
