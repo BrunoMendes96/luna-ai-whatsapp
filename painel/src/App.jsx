@@ -526,7 +526,7 @@ function App() {
         playBeep();
       }
 
-      const messageText = data?.content || "Nova mensagem recebida";
+      const messageText = /^\[Foto\]/.test(data?.content || "") ? "📷 Fotografia" : data?.content || "Nova mensagem recebida";
       addToast(`Nova mensagem: ${data?.phone || "cliente"}`);
 
       if (
@@ -793,6 +793,7 @@ function App() {
                   toggleIA={toggleIA}
                   followUp={followUp}
                   generateSuggestion={generateSuggestion}
+                  confirmAppointment={confirmAppointment}
                   socket={socket}
                   noTelemovel={estadoVisivel === status}
                 />
@@ -873,6 +874,7 @@ function Column({
   toggleIA,
   followUp,
   generateSuggestion,
+  confirmAppointment,
   socket,
   noTelemovel
 }) {
@@ -915,7 +917,7 @@ function Column({
             <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{filtered.length}</span>
           </div>
 
-          <div className="lista min-h-[120px] max-h-[60vh] md:h-[236px] overflow-y-auto p-2 space-y-2">
+          <div className="lista min-h-[120px] max-h-[60vh] md:h-[280px] overflow-y-auto p-2 space-y-2">
             {filtered.map((conversation, index) => {
               const isSelected = selectedConversation?.phone === conversation.phone;
 
@@ -972,6 +974,18 @@ function Column({
                           <p className="text-xs text-purple-300">Resumo da conversa</p>
                           <p className="text-xs text-zinc-300 truncate">{conversation.summary}</p>
                         </div>
+                      )}
+
+                      {status === "Aguardando Confirmação" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            confirmAppointment(conversation);
+                          }}
+                          className="w-full mb-2 bg-green-500/10 border border-green-500/20 text-green-300 rounded-lg py-2 text-xs font-bold"
+                        >
+                          Confirmar marcação
+                        </button>
                       )}
 
                       <div className="grid grid-cols-2 gap-2 mb-2">
@@ -1532,6 +1546,8 @@ function MessageBubble({ msg }) {
   // O nome do ficheiro e as etiquetas não dizem nada a quem lê.
   let texto = String(msg.content || "").replace(/^\[(Áudio|Foto)\]\s*/, "");
   if (temMedia && /^Arquivo enviado:/.test(texto)) texto = "";
+  // A descrição da fotografia serve à IA; aqui vê-se a fotografia e a legenda do cliente.
+  if (temMedia && /^\[Foto\]/.test(msg.content || "")) texto = String(msg.content).split("\nLegenda: ")[1] || "";
 
   return (
     <div className={`flex ${isClient ? "justify-start" : "justify-end"}`}>

@@ -1303,7 +1303,7 @@ async function handleIncoming(value) {
       try {
         const media = await downloadMedia(mediaUrl);
         const content = await understandMedia(openai, message.type, media.buffer, mediaMimeType);
-        const caption = message.image?.caption ? ` ${message.image.caption}` : "";
+        const caption = message.image?.caption ? `\nLegenda: ${message.image.caption}` : "";
         if (content) userText = `[${message.type === "audio" ? "Áudio" : "Foto"}] ${content}${caption}`;
       } catch (e) {
         console.error("ERRO MEDIA IA:", e.message); // fica o aviso genérico
