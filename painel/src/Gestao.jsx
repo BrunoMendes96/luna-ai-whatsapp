@@ -100,7 +100,8 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
 
   const fechar = useRef(null);
   const [nova, setNova] = useState(null);
-  const tabela = useApi(api, `${baseUrl}/api/settings`).data?.precos || [];
+  const settings = useApi(api, `${baseUrl}/api/settings`).data;
+  const tabela = settings?.precos || [];
   const campo = (nome) => (e) => setNova({ ...nova, [nome]: e.target.value });
   const marcar = (hora = "") => setNova({ hora, customer_name: "", phone: "", service: "", duration: "30", price: "" });
   async function guardarNova(e) {
@@ -163,7 +164,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             <select required className={`${field} h-11 !py-0`} value={nova.service}
               onChange={(e) => {
                 const preco = tabela.find(([n]) => n === e.target.value)?.[1];
-                setNova({ ...nova, service: e.target.value, price: preco === undefined ? "" : comVirgula(preco), duration: String(duracaoDe(appointments, e.target.value) || nova.duration) });
+                setNova({ ...nova, service: e.target.value, price: preco === undefined ? "" : comVirgula(preco), duration: String(duracaoDe(appointments, e.target.value) || settings?.horario.duracao || 30) });
               }}>
               <option value="">Escolhe o serviço</option>
               {tabela.map(([n, v]) => <option key={n} value={n}>{n} ({euros(v)})</option>)}
@@ -588,7 +589,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, appointments = [
   );
 }
 
-export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
+export function EditarMarcacao({ api, baseUrl, marcacao, appointments = [], onClose, onDone }) {
   const [dia, hora] = String(marcacao.appointment_date || "").split(" ");
   const [form, setForm] = useState({
     date: /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : today(),
@@ -600,7 +601,8 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const change = (name) => (e) => setForm({ ...form, [name]: e.target.value });
-  const tabela = useApi(api, `${baseUrl}/api/settings`).data?.precos || [];
+  const settings = useApi(api, `${baseUrl}/api/settings`).data;
+  const tabela = settings?.precos || [];
 
   async function send(body, message) {
     setBusy(true);
@@ -627,6 +629,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Editar marcação">
       <form onSubmit={save} className={`${card} w-full max-w-sm max-h-full overflow-y-auto text-sm`}>
         <h2 className="font-bold mb-3">Editar marcação de {marcacao.customer_name || "cliente"}</h2>
+        {/^\d{9,}$/.test(marcacao.phone) && <p className="mb-3">Telefone: <a className="underline" href={`tel:+${marcacao.phone.length === 9 ? "351" : ""}${marcacao.phone}`}>{marcacao.phone}</a></p>}
         <div className="grid grid-cols-2 gap-2 mb-2">
           <label className="text-zinc-400">Dia<input type="date" className={field} value={form.date} onChange={change("date")} required /></label>
           <label className="text-zinc-400">Hora<input type="time" className={field} value={form.hora} onChange={change("hora")} required /></label>
@@ -635,7 +638,7 @@ export function EditarMarcacao({ api, baseUrl, marcacao, onClose, onDone }) {
         <label className="text-zinc-400 block mb-2">Serviço<input className={field} list="servicos" maxLength={100} value={form.service} required
           onChange={(e) => {
             const preco = tabela.find(([n]) => n === e.target.value)?.[1];
-            setForm({ ...form, service: e.target.value, ...(preco === undefined ? {} : { price: comVirgula(preco) }) });
+            setForm({ ...form, service: e.target.value, ...(preco === undefined ? {} : { price: comVirgula(preco), duration: duracaoDe(appointments, e.target.value) || settings?.horario.duracao || 30 }) });
           }} /></label>
         <datalist id="servicos">{tabela.map(([n, v]) => <option key={n} value={n}>{euros(v)}</option>)}</datalist>
         <label className="text-zinc-400 block mb-3">Valor em euros<input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={form.price} onChange={change("price")} required /></label>
