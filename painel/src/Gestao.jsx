@@ -148,7 +148,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <p className="text-sm text-zinc-400 mb-2">
           {form.whatsappLigado
             ? "Está ligado: as respostas aos clientes saem do teu número."
-            : "Escreve o número de WhatsApp da tua empresa e carrega em Guardar. Depois falamos contigo para o ligar: vais receber um código por SMS."}
+            : "Escreve o número de WhatsApp da tua empresa e carrega em «Guardar alterações». Depois falamos contigo para o ligar: vais receber um código por SMS."}
         </p>
         <label className="text-sm text-zinc-400">Número de WhatsApp da empresa
           <input type="tel" className={field} maxLength={20} placeholder="+351 912 345 678" pattern="\+?[0-9 ]{9,20}" title="Só algarismos, por exemplo +351 912 345 678" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
@@ -178,7 +178,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
           <label>Abre<input type="time" className={`${field} h-11`} value={form.horario.abre} onChange={(e) => horario({ abre: e.target.value })} /></label>
           <label>Fecha<input type="time" className={`${field} h-11`} value={form.horario.fecha} onChange={(e) => horario({ fecha: e.target.value })} /></label>
-          <label className="col-span-2 sm:col-span-1">Duração normal<select className={`${field} h-11`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })}>
+          <label className="col-span-2 sm:col-span-1">Duração normal<select className={`${field} h-11 !py-0`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })}>
             {opcoes(ate(240, 15).slice(1), form.horario.duracao).map((n) => <option key={n} value={n}>{tempo(n)}</option>)}
           </select></label>
         </div>
@@ -336,7 +336,8 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const precos = settings.data?.precos || [];
   // Sem lista de preços escreve-se o serviço; com lista, o valor do select tem de ser um dos nomes.
   const semLista = settings.data && !precos.length;
-  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : "";
+  const parecido = precos.find(([n]) => pedido.zona && n.toLowerCase().includes(pedido.zona))?.[0];
+  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : parecido || "";
   const demora = duracao === "" ? settings.data?.horario.duracao || 60 : Number(duracao);
   const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
@@ -380,9 +381,11 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         </select>
         )}
         <label className="text-sm text-zinc-400 block">Zona ou detalhe
-          <input className={field} value={detalhe} maxLength={60} placeholder="ex.: no nariz" onChange={(e) => setDetalhe(e.target.value)} />
+          <input className={field} value={detalhe} maxLength={60} placeholder="ex.: zona do corpo, cor" onChange={(e) => setDetalhe(e.target.value)} />
         </label>
-        <input aria-label="Dia" type="date" min={today()} className={field} value={date} onChange={(e) => { setDate(e.target.value); setHora(""); }} required />
+        <label className="text-sm text-zinc-400 block">Dia
+          <input type="date" min={today()} className={field} value={date} onChange={(e) => { setDate(e.target.value); setHora(""); }} required />
+        </label>
         <label className="text-sm text-zinc-400 block">Começa às
           <input type="time" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required />
         </label>

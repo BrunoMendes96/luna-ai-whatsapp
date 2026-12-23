@@ -447,7 +447,7 @@ function App() {
   }
 
   async function handleDragEnd(result) {
-    if (!result.destination) return;
+    if (!result.destination || result.destination.droppableId === result.source.droppableId) return;
 
     if (await updateStatus(result.draggableId, result.destination.droppableId)) addToast("Contacto movido");
   }
@@ -594,6 +594,7 @@ function App() {
   if (!session) {
     return (
       <div className="min-h-screen bg-[var(--bg)] text-white flex items-center justify-center p-6">
+        <ToastArea toasts={toasts} />
         <form
           onSubmit={login}
           className="bg-[var(--card)] p-8 rounded-3xl w-full max-w-sm border border-zinc-800 shadow-2xl"
@@ -881,7 +882,8 @@ function Column({
   const filtered = conversations
     .filter((item) => (item.status || "Novo Lead") === status)
     .filter((item) => {
-      const searchText = search.trim().toLowerCase();
+      const semAcentos = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const searchText = semAcentos(search.trim());
       if (!searchText) return true;
 
       const values = [
@@ -898,7 +900,7 @@ function Column({
         .join(" ")
         .toLowerCase();
 
-      return values.includes(searchText);
+      return semAcentos(values).includes(searchText);
     })
     .reverse();
 
@@ -1404,7 +1406,7 @@ async function handleFileUpload(event, phone) {
         </div>
 
         <div
-          className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3 order-first md:order-none"
+          className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3 order-first"
           onClick={() => markAsRead(conversation.phone)}
         >
           {typingUsers[conversation.phone] && (
@@ -1603,7 +1605,7 @@ function Appointments({ appointments, onEdit }) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3">
-        {appointments.map((item) => (
+        {[...appointments].sort((a, b) => String(a.appointment_date).localeCompare(String(b.appointment_date))).map((item) => (
           <div key={item.id} className="bg-[var(--card2)] border border-white/10 rounded-xl p-3">
             <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>
             <p className="text-xs text-zinc-400">{item.phone}</p>
@@ -1622,7 +1624,7 @@ function Appointments({ appointments, onEdit }) {
 
 function ToastArea({ toasts }) {
   return (
-    <div role="status" aria-live="polite" className="fixed top-4 right-4 z-50 space-y-3 max-w-[min(360px,calc(100vw-2rem))]">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-20 right-4 z-[60] space-y-3 max-w-[min(360px,calc(100vw-2rem))]">
       {toasts.map((toast) => (
         <div
           key={toast.id}

@@ -6,3 +6,6 @@ painel/.env
 
 uploads/
 painel/dist/
+
+# testes com personas: capturas, palavra-passe de demonstração e cookies
+web-agent-testers/
