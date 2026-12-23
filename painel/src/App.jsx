@@ -184,6 +184,15 @@ function Avatar({ conversation }) {
   );
 }
 
+// Desenho de cada separador (traços de 24×24).
+const ICONES = {
+  conversas: "M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z",
+  agenda: "M4 6h16v15H4zM4 11h16M8 3v5M16 3v5",
+  definicoes: "M4 21V9l8-5 8 5v12M9 21v-6h6v6",
+  teste: "M5 3l14 9-14 9z",
+  clientes: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 0 0 0-6M22 20a6 6 0 0 0-4-5.6"
+};
+
 function App() {
   const [session, setSession] = useState(readSession);
 
@@ -665,54 +674,46 @@ function App() {
       <ToastArea toasts={toasts} />
 
       <div className="max-w-[1900px] mx-auto">
-        <div className="flex justify-between items-start lg:items-center gap-3 mb-4 md:mb-5">
-          <div className="flex items-center gap-3 min-w-0">
-          <div aria-hidden="true" className="marca">{(currentUser?.company || "Luna Studio").charAt(0)}</div>
-          <div className="min-w-0">
-            <h1 className="titulo text-2xl md:text-3xl font-black">
-              {currentUser?.company || "Luna Studio"}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              <p className="text-zinc-400 text-sm truncate max-w-full">
-                {currentUser?.name}<span className="hidden md:inline"> • {currentUser?.email}</span>
-              </p>
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  socketConnected ? "bg-green-400 pulsa" : "bg-red-400"
-                }`}
-              />
-              <p className="text-xs text-zinc-400">
-                {socketConnected ? "Em tempo real" : "A ligar de novo"}
+        <header className="topo">
+          <div className="flex items-center gap-3 min-w-0 flex-1 md:flex-none">
+            <div aria-hidden="true" className="marca">{(currentUser?.company || "Luna Studio").charAt(0)}</div>
+            <div className="min-w-0">
+              <h1 className="titulo text-lg md:text-2xl font-black leading-tight line-clamp-2">
+                {currentUser?.company || "Luna Studio"}
+              </h1>
+              <p className="flex items-center gap-2 text-xs text-zinc-400 mt-0.5 min-w-0">
+                <span aria-hidden="true" className={`shrink-0 w-2 h-2 rounded-full ${socketConnected ? "bg-green-400 pulsa" : "bg-red-400"}`} />
+                <span className="shrink-0">{socketConnected ? "Em tempo real" : "A ligar de novo"}</span>
+                <span className="hidden md:inline truncate" title={currentUser?.email}>· {currentUser?.name}</span>
               </p>
             </div>
           </div>
-          </div>
 
-          <div className="flex gap-2 items-start shrink-0">
-            <Aparencia />
-          <button
-            onClick={() => window.confirm("Queres mesmo sair?") && logout()}
-            className="bg-red-500/10 border border-red-500/40 text-red-400 px-4 py-2 rounded-xl text-sm"
-          >
-            Sair
-          </button>
-          </div>
-        </div>
-
-        <nav className="fixed bottom-0 inset-x-0 z-30 flex gap-1 p-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] bg-[var(--card)] border-t border-zinc-800 md:static md:z-auto md:flex-wrap md:gap-2 md:p-0 md:bg-transparent md:border-0 md:mb-5" aria-label="Secções">
+          <nav className="abas fixed bottom-0 inset-x-0 z-30 flex gap-1 p-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] bg-[var(--card)] border-t border-zinc-800 md:static md:z-auto md:flex-wrap" aria-label="Secções">
           {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Empresas"]] : [])].map(([id, label]) => (
             <button
               key={id}
               onClick={() => { setView(id); if (id === "definicoes") setAbriuEmpresa(true); }}
               aria-current={view === id ? "page" : undefined}
-              className={`flex-1 min-w-0 md:flex-none rounded-xl px-1 md:px-4 py-2 text-xs md:text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
+              className={`aba flex-1 min-w-0 md:flex-none flex items-center justify-center gap-2 rounded-xl px-1 md:px-4 py-2 text-xs md:text-sm border ${view === id ? "border-purple-500 font-bold" : "border-transparent text-zinc-400"}`}
             >
+              <svg aria-hidden="true" className="hidden lg:block shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICONES[id]} /></svg>
               <span className="md:hidden">{{ definicoes: "Empresa", teste: "Testar", clientes: "Clientes" }[id] || label}</span>
               <span className="hidden md:inline">{label}</span>
             </button>
           ))}
-        </nav>
+          </nav>
+
+          <div className="flex gap-2 items-center shrink-0">
+            <Aparencia />
+            <button
+              onClick={() => window.confirm("Queres mesmo sair?") && logout()}
+              className="bg-red-500/10 border border-red-500/40 text-red-400 px-4 py-2 rounded-xl text-sm"
+            >
+              Sair
+            </button>
+          </div>
+        </header>
 
         {view === "agenda" && (
           <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
@@ -757,20 +758,19 @@ function App() {
 
         <div hidden={view !== "conversas"}>
 
-        <div className="mb-5 grid grid-cols-1 lg:grid-cols-[1fr_210px] gap-3">
+        <div className="procura mb-4">
+          <svg aria-hidden="true" className="shrink-0 text-zinc-400" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input
-            type="text"
-            aria-label="Procurar por nome, telefone, observação ou mensagem"
-            placeholder="Procurar nome ou mensagem…" aria-label="Procurar nome ou mensagem"
+            type="search"
+            aria-label="Procurar nome ou mensagem"
+            placeholder="Procurar nome ou mensagem…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
+            className="flex-1 min-w-0 bg-transparent border-0 py-3 text-sm outline-none"
           />
-
-          <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 text-sm hidden md:flex justify-between items-center">
-            <span className="text-zinc-400">Contactos ativos</span>
-            <strong>{activeLeads}</strong>
-          </div>
+          <p className="shrink-0 hidden sm:flex items-center gap-2 text-xs text-zinc-400">
+            Contactos ativos <strong className="contagem">{activeLeads}</strong>
+          </p>
         </div>
 
         <DragDropContext onDragEnd={handleDragEnd}>
