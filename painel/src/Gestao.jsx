@@ -166,7 +166,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
   }, [data]);
 
   if (error) return <p role="alert" className="text-red-300 text-sm">{error}</p>;
-  if (!form) return <p className="text-zinc-400 text-sm">A carregar...</p>;
+  if (!form) return <p className="text-zinc-400 text-sm">A carregar…</p>;
 
   const horario = (patch) => setForm({ ...form, horario: { ...form.horario, ...patch } });
   const preco = (i, j, value) =>
@@ -306,7 +306,7 @@ export function Experimentar({ api, baseUrl }) {
       {error && <p role="alert" className="text-red-300 text-sm mb-2">{error}</p>}
       <form onSubmit={send} className="flex gap-2">
         <input aria-label="Mensagem de teste" className={field} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
-        <button className={primary} disabled={busy}>{busy ? "A responder..." : "Enviar"}</button>
+        <button className={primary} disabled={busy}>{busy ? "A responder…" : "Enviar"}</button>
       </form>
     </section>
   );

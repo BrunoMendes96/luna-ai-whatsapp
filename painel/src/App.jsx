@@ -610,19 +610,20 @@ function App() {
           <input
             className="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl mb-3 outline-none"
             placeholder="Email"
+            type="email" name="email" aria-label="Email" autoComplete="username" spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
 
           <input
             className="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl mb-4 outline-none"
-            placeholder="Palavra-passe"
+            placeholder="Palavra-passe" name="password" aria-label="Palavra-passe" autoComplete="current-password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
 
-          <label className="flex items-center gap-2 mb-5 text-sm text-zinc-400">
+          <label className="flex items-center gap-2 mb-2 py-3 text-sm text-zinc-400">
             <input
               type="checkbox"
               checked={remember}
@@ -647,7 +648,7 @@ function App() {
             disabled={loginLoading}
             className="entrar w-full p-3 rounded-xl font-bold disabled:opacity-50"
           >
-            {loginLoading ? "A entrar..." : "Entrar"}
+            {loginLoading ? "A entrar…" : "Entrar"}
           </button>
         </form>
       </div>
@@ -760,7 +761,7 @@ function App() {
           <input
             type="text"
             aria-label="Procurar por nome, telefone, observação ou mensagem"
-            placeholder="Procurar nome ou mensagem…"
+            placeholder="Procurar nome ou mensagem…" aria-label="Procurar nome ou mensagem"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
@@ -941,6 +942,7 @@ function Column({
                         setSelectedConversation(conversation);
                         socket.emit("lead_opened", { phone: conversation.phone });
                       }}
+                      onKeyDown={(e) => { if (e.key === "Enter" && e.target.hasAttribute("data-rfd-drag-handle-draggable-id")) e.currentTarget.click(); }}
                       className={`cartao border rounded-xl p-2.5 cursor-pointer ${
                         isSelected ? "border-purple-500 ring-2 ring-purple-500/40" : "border-white/10"
                       } ${snapshot.isDragging ? "ring-2 ring-purple-500 scale-[1.02]" : ""}`}
@@ -996,7 +998,7 @@ function Column({
                             e.stopPropagation();
                             confirmAppointment(conversation);
                           }}
-                          className="w-full mb-2 bg-green-500/10 border border-green-500/20 text-green-300 rounded-lg py-2 text-xs font-bold"
+                          className="w-full mb-2 bg-purple-500 text-[rgb(var(--on-accent))] rounded-lg py-2.5 text-sm font-bold"
                         >
                           Confirmar marcação
                         </button>
@@ -1274,7 +1276,7 @@ async function handleFileUpload(event, phone) {
         {(conversation.status || "").includes("Aguardando") && (
           <button
             onClick={() => confirmAppointment(conversation)}
-            className="shrink-0 w-full bg-green-500/10 border border-green-500/20 text-green-300 rounded-xl py-2 text-xs font-bold"
+            className="shrink-0 w-full bg-purple-500 text-[rgb(var(--on-accent))] rounded-xl py-2.5 text-sm font-bold"
           >
             Confirmar marcação
           </button>
@@ -1355,7 +1357,7 @@ async function handleFileUpload(event, phone) {
 
           <input
             className="w-full bg-[var(--card)] border border-white/10 rounded-xl p-2 mb-2 text-xs"
-            placeholder="Nome"
+            placeholder="Nome" aria-label="Nome"
             defaultValue={conversation.customer_name || ""}
             onBlur={(e) =>
               updateDetails(conversation.phone, e.target.value, conversation.notes || "")
@@ -1364,7 +1366,7 @@ async function handleFileUpload(event, phone) {
 
           <textarea
             className="w-full bg-[var(--card)] border border-white/10 rounded-xl p-2 mb-2 text-xs h-20"
-            placeholder="Observações"
+            placeholder="Observações" aria-label="Observações"
             defaultValue={conversation.notes || ""}
             onBlur={(e) =>
               updateDetails(conversation.phone, conversation.customer_name || "", e.target.value)
@@ -1373,7 +1375,7 @@ async function handleFileUpload(event, phone) {
 
           <input
             className="w-full bg-[var(--card)] border border-white/10 rounded-xl p-2 text-xs"
-            placeholder="Etiquetas"
+            placeholder="Etiquetas" aria-label="Etiquetas"
             defaultValue={conversation.tags || ""}
             onBlur={(e) => updateTags(conversation.phone, e.target.value)}
           />
