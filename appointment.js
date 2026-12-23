@@ -61,6 +61,8 @@ function paraHora(achado, texto) {
   return hora < 24 && Number(min) < 60 ? `${dois(hora)}:${min}` : "";
 }
 
+const ZONAS = { nariz: "no nariz", septo: "no septo", "língua": "na língua", orelha: "na orelha", "lábio": "no lábio", umbigo: "no umbigo", sobrancelha: "na sobrancelha", mamilo: "no mamilo" };
+
 // Junta o dia e a hora ditos em mensagens diferentes, desde a última marcação confirmada.
 export function pedidoDeMarcacao(history) {
   const desde = history.findLastIndex((m) => m.role === "assistant" && m.content?.startsWith("Marcação confirmada"));
@@ -80,6 +82,10 @@ export function pedidoDeMarcacao(history) {
     if (data && !pedido.data) pedido.data = paraData(data[0], texto, quando);
     if (hora && !pedido.hora) pedido.hora = paraHora(hora[0], texto);
   }
+
+  // A parte do corpo mais recente, para a marcação dizer "Piercing no nariz" e não só "Piercing".
+  const zona = [...contexto.matchAll(new RegExp(`(?<![a-zà-ú])(${Object.keys(ZONAS).join("|")})`, "g"))].pop();
+  if (zona) pedido.zona = ZONAS[zona[1]];
 
   return pedido;
 }

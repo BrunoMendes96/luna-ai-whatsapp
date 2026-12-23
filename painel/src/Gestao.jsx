@@ -328,6 +328,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const agenda = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
   const [hora, setHora] = useState(() => (pedido.data && pedido.data < today() ? "" : pedido.hora || ""));
   const [servico, setServico] = useState("");
+  const [detalhe, setDetalhe] = useState(pedido.zona || "");
   const [duracao, setDuracao] = useState("");
   const [price, setPrice] = useState("");
   const [error, setError] = useState("");
@@ -344,7 +345,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
       body: JSON.stringify({
         customer_name: conversation.customer_name || conversation.profile_name || "Cliente",
         phone: conversation.phone,
-        service: servico,
+        service: servico.toLowerCase().includes(detalhe.trim().toLowerCase()) ? servico : `${servico} ${detalhe.trim()}`,
         appointment_date: `${date} ${hora}`,
         duration: demora,
         price
@@ -368,6 +369,9 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
           <option value="">Escolhe o serviço</option>
           {precos.map(([n, v]) => <option key={n} value={n}>{n} ({euros(v)})</option>)}
         </select>
+        <label className="text-sm text-zinc-400 block">Zona ou detalhe
+          <input className={field} value={detalhe} maxLength={60} placeholder="ex.: no nariz" onChange={(e) => setDetalhe(e.target.value)} />
+        </label>
         <input aria-label="Dia" type="date" min={today()} className={field} value={date} onChange={(e) => { setDate(e.target.value); setHora(""); }} required />
         <label className="text-sm text-zinc-400 block">Começa às
           <input type="time" className={field} value={hora} onChange={(e) => setHora(e.target.value)} required />

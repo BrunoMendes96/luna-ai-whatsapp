@@ -106,6 +106,7 @@ const audio = pedidoDeMarcacao([
   { role: "user", content: "Sim", created_at: "2026-12-23T12:01:00Z" }
 ]);
 assert.deepEqual(audio, { data: "2026-12-24", hora: "15:00", novo: true });
+assert.equal(pedidoDeMarcacao([{ role: "user", content: "quero furar o nariz, ou melhor, piercing na língua amanhã às 15h" }]).zona, "na língua");
 
 console.log("OK pedido");
 
