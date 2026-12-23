@@ -1875,7 +1875,7 @@ if (finalMime.startsWith("audio/")) {
       });
     } finally {
       // Os ficheiros dos clientes não ficam no servidor, mesmo quando o envio falha.
-      for (const path of [req.file?.path, req.file && `${req.file.path}.ogg`]) {
+      for (const path of [req.file?.path, req.file && `${req.file.path}.mp3`]) {
         if (path) fs.rmSync(path, { force: true });
       }
     }
