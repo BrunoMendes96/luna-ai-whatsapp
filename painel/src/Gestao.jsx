@@ -31,6 +31,23 @@ function Duracao({ value, onChange }) {
   );
 }
 
+const minutos = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+const horas = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+// O passo da grelha é a menor distância entre duas horas livres seguidas.
+const passo = (slots) => Math.min(...slots.slice(1).map((s, i) => (s.livre && slots[i].livre ? minutos(s.hora) - minutos(slots[i].hora) : Infinity)).filter((d) => d > 0), 60);
+const fim = (slots) => (slots.length ? horas(minutos(slots.at(-1).hora) + passo(slots)) : "19:00");
+// Junta as horas livres seguidas numa só linha e mostra cada marcação uma vez.
+function linhas(slots) {
+  const lista = [];
+  for (const s of slots) {
+    const antes = lista.at(-1);
+    const ate = horas(minutos(s.hora) + passo(slots));
+    if (s.livre) antes?.livre ? (antes.ate = ate) : lista.push({ livre: true, de: s.hora, ate });
+    else if (!s.marcacao.id || !lista.some((l) => l.marcacao?.id === s.marcacao.id)) lista.push({ de: s.hora, marcacao: s.marcacao });
+  }
+  return lista;
+}
+
 const today = () => new Date().toLocaleDateString("sv-SE");
 const outroDia = (date, n) => {
   const d = new Date(`${date}T12:00:00`);
@@ -93,57 +110,63 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
 
   return (
     <section className={card}>
-      <div className="flex items-end gap-2 mb-4 max-w-[340px]">
-        <button type="button" aria-label="Dia anterior" className="shrink-0 w-11 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, -1))}>‹</button>
-        <label className="text-sm text-zinc-400 block flex-1 min-w-0">
-          Dia
-          <input type="date" className={`${field} mt-1 h-11`} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-        </label>
-        <button type="button" aria-label="Dia seguinte" className="shrink-0 w-11 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, 1))}>›</button>
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h2 className="font-bold first-letter:uppercase">{new Date(`${date}T12:00:00`).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}</h2>
+        <input type="date" aria-label="Escolher outro dia" className={`${field} !w-auto h-11`} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+      </div>
+      <div className="flex items-stretch gap-1 sm:gap-1.5 mb-4">
+        <button type="button" aria-label="Semana anterior" className="shrink-0 w-9 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, -7))}>‹</button>
+        {Array.from({ length: 7 }, (_, n) => outroDia(date, n - ((new Date(`${date}T12:00:00`).getDay() + 6) % 7))).map((dia) => {
+          const d = new Date(`${dia}T12:00:00`);
+          const quantas = appointments.filter((a) => a.phone !== "bloqueio" && String(a.appointment_date).startsWith(dia)).length;
+          return (
+            <button type="button" key={dia} className="dia" aria-pressed={dia === date} onClick={() => setDate(dia)}
+              aria-label={`${d.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}, ${quantas} marcações`}>
+              <span className="text-[11px] capitalize">{d.toLocaleDateString("pt-PT", { weekday: "short" }).slice(0, 3)}</span>
+              <strong className="text-base">{d.getDate()}</strong>
+              <span aria-hidden="true" className="h-1.5 flex gap-0.5">{Array.from({ length: Math.min(quantas, 3) }, (_, p) => <i key={p} className="ponto-dia" />)}</span>
+            </button>
+          );
+        })}
+        <button type="button" aria-label="Semana seguinte" className="shrink-0 w-9 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, 7))}>›</button>
       </div>
       {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
       {data && data.length === 0 && <p className="text-zinc-400 text-sm">Fechado neste dia.</p>}
-      <ul className="space-y-2">
-        {data?.map((slot, i) => slot.livre || (slot.marcacao.id && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) !== i) ? null : (
-          <li key={`${slot.hora}-${slot.marcacao?.id || ""}`} className="flex gap-4 rounded-xl border px-3 py-3 text-sm border-purple-500 bg-purple-500/10">
-            <strong className="w-12">{slot.hora}</strong>
-            <span>
-              {`${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
-            </span>
-            {slot.marcacao?.phone === "bloqueio" && admin && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
-              <button type="button" className="ml-auto self-center shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-1.5" onClick={() => enviar(`${baseUrl}/api/appointments/${slot.marcacao.id}`, { cancelar: true }, "PUT")}>
-                Voltar a atender
+      <ol className="space-y-2">
+        {linhas(data || []).map((l) => {
+          if (l.livre) return (
+            <li key={l.de}>
+              <button type="button" className="livre" disabled={!admin} onClick={() => { setDe(l.de); setAte(l.ate); }}>
+                <span className="font-bold tabular-nums">{l.de} – {l.ate}</span>
+                <span>Livre</span>
               </button>
-            )}
-            {slot.marcacao?.id && slot.marcacao.phone !== "bloqueio" && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
-              <button type="button" className="ml-auto self-center shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-1.5" aria-label={`Editar a marcação de ${slot.marcacao.customer_name}`} onClick={() => onEdit(slot.marcacao)}>
-                Editar
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {data?.some((s) => s.livre) && (
-        <div className="mt-4">
-          <p className="text-sm font-bold mb-2">Horas livres{admin && <span className="font-normal text-zinc-400"> (toca numa para a fechar)</span>}</p>
-          <div className="flex flex-wrap gap-2">
-            {data.filter((s) => s.livre).map((s, i) => (
-              <button type="button" key={s.hora} className="hora text-sm" style={{ animationDelay: `${i * 25}ms` }} disabled={!admin} aria-pressed={de === s.hora}
-                onClick={() => {
-                  setDe(s.hora);
-                  // Propõe fechar até à hora seguinte da grelha; a pessoa muda o "Até" se quiser mais.
-                  setAte(data[data.indexOf(s) + 1]?.hora || "");
-                }}>
-                {s.hora}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+            </li>
+          );
+          const m = l.marcacao, bloqueio = m.phone === "bloqueio";
+          return (
+            <li key={`${l.de}-${m.id || ""}`} className={`bloco ${bloqueio ? "bloco-fechado" : ""}`}>
+              <strong className="tabular-nums text-base">{m.appointment_date?.slice(-5) || l.de}</strong>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold truncate">{bloqueio ? "Não atendo" : m.customer_name}</p>
+                <p className="text-xs text-zinc-400">{bloqueio ? "Fechado por ti" : m.service}{m.duration ? ` · ${tempo(m.duration)}` : ""}</p>
+              </div>
+              {bloqueio ? admin && (
+                <button type="button" className="shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-2" onClick={() => enviar(`${baseUrl}/api/appointments/${m.id}`, { cancelar: true }, "PUT")}>Abrir</button>
+              ) : m.id && (
+                <button type="button" className="shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-2" aria-label={`Editar a marcação de ${m.customer_name}`} onClick={() => onEdit(m)}>Editar</button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
       {admin && data?.length > 0 && (
         <form className="mt-4 border-t border-white/10 pt-3" onSubmit={(e) => { e.preventDefault(); enviar(`${baseUrl}/api/block`, { date, de, ate }); }}>
           <p className="text-sm font-bold">Vais almoçar ou sair mais cedo?</p>
           <p className="text-xs text-zinc-400 mb-2">Fecha essas horas neste dia. A IA deixa de as dar aos clientes.</p>
+          <div className="flex flex-wrap gap-2 mb-2">
+            <button type="button" className="hora text-sm" onClick={() => { setDe("13:00"); setAte("14:00"); }}>Almoço 13h–14h</button>
+            <button type="button" className="hora text-sm" onClick={() => { setDe("17:00"); setAte(fim(data)); }}>Sair às 17h</button>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
             <label>Das<input type="time" required className={`${field} h-11`} value={de} onChange={(e) => setDe(e.target.value)} /></label>
             <label>Até<input type="time" required className={`${field} h-11`} value={ate} onChange={(e) => setAte(e.target.value)} /></label>
@@ -185,6 +208,7 @@ export function Definicoes({ api, baseUrl, onSaved }) {
   }
 
   return (
+    <>
     <form onSubmit={save} className="grid gap-4 xl:grid-cols-2 items-start">
       <section className={card}>
         <h2 className="font-bold mb-3">Serviços e preços</h2>
@@ -262,6 +286,42 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <button className={primary}>Guardar alterações</button>
         <p role="status" className="text-sm mt-2">{message}</p>
       </section>
+    </form>
+    <MudarSenha api={api} baseUrl={baseUrl} />
+    </>
+  );
+}
+
+function MudarSenha({ api, baseUrl }) {
+  const [atual, setAtual] = useState("");
+  const [nova, setNova] = useState("");
+  const [aviso, setAviso] = useState("");
+
+  async function guardar(e) {
+    e.preventDefault();
+    setAviso("");
+    try {
+      const response = await post(api, `${baseUrl}/api/password`, { atual, nova });
+      if (!response.ok) return setAviso((await response.json()).error);
+      setAtual("");
+      setNova("");
+      setAviso("Palavra-passe mudada.");
+    } catch {
+      setAviso("Não foi possível guardar. Tenta outra vez.");
+    }
+  }
+
+  return (
+    <form onSubmit={guardar} className={`${card} mt-4 max-w-md space-y-3`}>
+      <h2 className="font-bold">Mudar a minha palavra-passe</h2>
+      <label className="text-sm text-zinc-400 block">Palavra-passe atual
+        <input type="password" autoComplete="current-password" className={field} value={atual} onChange={(e) => setAtual(e.target.value)} required />
+      </label>
+      <label className="text-sm text-zinc-400 block">Palavra-passe nova (8 ou mais)
+        <input type="password" autoComplete="new-password" className={field} value={nova} onChange={(e) => setNova(e.target.value)} required minLength={8} />
+      </label>
+      <button className={primary}>Mudar palavra-passe</button>
+      <p role="status" className="text-sm">{aviso}</p>
     </form>
   );
 }

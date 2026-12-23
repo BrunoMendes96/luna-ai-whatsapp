@@ -703,6 +703,29 @@ app.get("/api/media/:mediaId", async (req, res) => {
 });
 
 const loginTries = limiter(10, 15 * 60 * 1000);
+const passwordTries = limiter(10, 15 * 60 * 1000);
+
+// Cada pessoa muda a sua palavra-passe quando quiser; pede a atual. 400 e não 401, para o painel não sair.
+app.post("/api/password", async (req, res) => {
+  try {
+    const { atual, nova } = req.body;
+    const who = req.user.email;
+    if (passwordTries.blocked(who)) return res.status(429).json({ error: "Muitas tentativas. Espera 15 minutos." });
+    if (isWeak(nova) || nova === atual) return res.status(400).json({ error: "A nova precisa de 8 ou mais caracteres e de ser diferente da atual" });
+
+    const { data, error } = await supabase.from("crm_agents").select("*").eq("email", who).eq("active", true).single();
+    if (error || !data || !(await checkPassword(atual, data.password))) {
+      passwordTries.fail(who);
+      return res.status(400).json({ error: "A palavra-passe atual não está certa" });
+    }
+    const { error: falha } = await supabase.from("crm_agents").update({ password: await hashPassword(nova) }).eq("id", data.id);
+    if (falha) return res.status(500).json({ error: "Não foi possível guardar a palavra-passe" });
+    passwordTries.reset(who);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 const emailTries = limiter(50, 15 * 60 * 1000);
 
 app.post("/api/login", async (req, res) => {

@@ -841,7 +841,7 @@ function App() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
           <FinanceCard title="Faturação" value={formatMoney(totalRevenue)} subtitle="Total confirmado" />
           <FinanceCard title="Marcações" value={visibleAppointments.length} subtitle="Confirmadas" />
-          <FinanceCard title="Valor médio" value={formatMoney(averageTicket)} subtitle="Média por cliente" />
+          <FinanceCard title="Valor médio" value={formatMoney(averageTicket)} subtitle="Média por marcação" />
           <FinanceCard title="Fechados" value={closedLeads} subtitle="Contactos ganhos" />
         </div>
 
@@ -1589,32 +1589,53 @@ function FinanceCard({ title, value, subtitle }) {
 }
 
 function Appointments({ appointments, onEdit }) {
+  const [antigas, setAntigas] = useState(false);
+  const hoje = new Date().toLocaleDateString("sv-SE");
+  const amanha = new Date(Date.now() + 86400000).toLocaleDateString("sv-SE");
+  const diaDe = (a) => String(a.appointment_date).slice(0, 10);
+  const passadas = appointments.filter((a) => diaDe(a) < hoje).length;
+  const dias = new Map();
+  for (const a of [...appointments].sort((x, y) => String(x.appointment_date).localeCompare(String(y.appointment_date)))) {
+    if (!antigas && diaDe(a) < hoje) continue;
+    dias.set(diaDe(a), [...(dias.get(diaDe(a)) || []), a]);
+  }
+  const titulo = (dia) => {
+    if (dia === hoje) return "Hoje";
+    if (dia === amanha) return "Amanhã";
+    const d = new Date(`${dia}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? dia : d.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" });
+  };
+
   return (
     <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
-      <div className="flex justify-between items-center mb-4">
-        <h2 className="font-bold">Todas as marcações</h2>
-        <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{appointments.length}</span>
+      <div className="flex justify-between items-center mb-3">
+        <h2 className="font-bold">{antigas ? "Todas as marcações" : "Próximas marcações"}</h2>
+        <span className="contagem">{appointments.length - (antigas ? 0 : passadas)}</span>
       </div>
-
-      {/* Uma linha por marcação, a ocupar a largura toda: quem e o quê à esquerda, quando e quanto à direita. */}
-      <ul className="space-y-2">
-        {[...appointments].sort((a, b) => String(a.appointment_date).localeCompare(String(b.appointment_date))).map((item) => (
-          <li key={item.id} className="bg-[var(--card2)] border border-white/10 rounded-xl p-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex-1 min-w-[130px]">
-              <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>
-              <p className="text-xs text-zinc-400">{item.phone}</p>
-            </div>
-            <p className="flex-1 min-w-[100px] text-sm">{item.service}</p>
-            <div className="text-right">
-              <p className="text-sm text-green-400">{formatSlot(item.appointment_date)}</p>
-              <p className="text-xs text-emerald-400 font-bold">{formatMoney(item.price)}</p>
-            </div>
-            <button type="button" className="rounded-lg border border-white/10 px-4 py-2 text-xs max-sm:w-full" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>
-              Editar
-            </button>
-          </li>
-        ))}
-      </ul>
+      {dias.size === 0 && <p className="text-sm text-zinc-400">Ainda não há marcações a partir de hoje.</p>}
+      {[...dias].map(([dia, lista]) => (
+        <section key={dia} className="mb-4 last:mb-0">
+          <h3 className="text-sm font-bold text-zinc-400 mb-2 first-letter:uppercase">{titulo(dia)}</h3>
+          <ul className="space-y-2">
+            {lista.map((item) => (
+              <li key={item.id} className="bloco">
+                <strong className="tabular-nums text-base">{String(item.appointment_date).slice(11, 16) || formatSlot(item.appointment_date)}</strong>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold truncate">{item.customer_name || "Cliente"}</p>
+                  <p className="text-xs text-zinc-400 truncate">{item.service} · {item.phone}</p>
+                </div>
+                <p className="text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>
+                <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {passadas > 0 && (
+        <button type="button" className="mt-3 rounded-lg border border-white/10 px-3 py-2 text-xs" onClick={() => setAntigas(!antigas)}>
+          {antigas ? "Esconder anteriores" : `Ver anteriores (${passadas})`}
+        </button>
+      )}
     </div>
   );
 }
