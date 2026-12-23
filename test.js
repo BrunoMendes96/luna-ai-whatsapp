@@ -101,3 +101,19 @@ assert.equal(pedidoDeMarcacao([cliente("dia 3 às 17h30")]).data, "2030-02-03");
 assert.equal(pedidoDeMarcacao([cliente("amanhã às 10h"), cliente("obrigado")]).novo, false);
 assert.equal(pedidoDeMarcacao([cliente("amanhã"), { role: "assistant", content: "Marcação confirmada 😊" }, cliente("às 10h")]).data, "");
 console.log("OK pedido");
+
+// áudio gravado no iPhone (mp4) tem de sair em ogg
+const { formatoGravado, paraOgg } = await import("./media.js");
+const { execFileSync } = await import("child_process");
+const fs = await import("fs");
+const os = await import("os");
+const { default: ffmpegBin } = await import("ffmpeg-static");
+assert.equal(formatoGravado("audio/mp4", "audio.m4a"), "mp4");
+assert.equal(formatoGravado("audio/webm;codecs=opus", "audio.webm"), "webm");
+assert.equal(formatoGravado("image/jpeg", "foto.jpg"), "");
+const gravado = `${os.tmpdir()}/luna-teste-${process.pid}.m4a`;
+execFileSync(ffmpegBin, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=1", "-movflags", "frag_keyframe+empty_moov", gravado]);
+await paraOgg(gravado, `${gravado}.ogg`, "mp4");
+assert.equal(fs.readFileSync(`${gravado}.ogg`).subarray(0, 4).toString(), "OggS");
+for (const f of [gravado, `${gravado}.ogg`]) fs.rmSync(f, { force: true });
+console.log("OK áudio");

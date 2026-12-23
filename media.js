@@ -1,5 +1,34 @@
 // Ouve o áudio e vê a fotografia que o cliente manda, para a IA poder responder ao conteúdo.
 import { toFile } from "openai";
+import ffmpeg from "fluent-ffmpeg";
+import ffmpegPath from "ffmpeg-static";
+
+ffmpeg.setFfmpegPath(ffmpegPath);
+
+// O painel grava em webm (computador) ou mp4 (iPhone); o WhatsApp recebe ogg.
+// O formato de entrada é sempre fixo, para o ffmpeg nunca adivinhar o que o ficheiro é.
+export function formatoGravado(mime = "", nome = "") {
+  if (/webm/i.test(mime) || /\.webm$/i.test(nome)) return "webm";
+  if (/^audio\/(mp4|x-m4a|aac)/i.test(mime) || /\.m4a$/i.test(nome)) return "mp4";
+  return "";
+}
+
+export function paraOgg(entrada, saida, formato) {
+  return new Promise((resolve, reject) => {
+    ffmpeg(entrada)
+      .inputFormat(formato)
+      .noVideo()
+      .audioCodec("libopus")
+      .audioChannels(1)
+      .audioFrequency(48000)
+      .audioBitrate("32k")
+      .format("ogg")
+      .outputOptions(["-application", "voip", "-frame_duration", "20"])
+      .on("end", resolve)
+      .on("error", reject)
+      .save(saida);
+  });
+}
 
 const groq = () => /groq/.test(process.env.OPENAI_BASE_URL || "");
 

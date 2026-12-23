@@ -1,8 +1,5 @@
 import express from "express";
-import ffmpeg from "fluent-ffmpeg";
-import ffmpegPath from "ffmpeg-static";
 
-ffmpeg.setFfmpegPath(ffmpegPath);
 import fs from "fs";
 import FormData from "form-data";
 import multer from "multer";
@@ -13,7 +10,7 @@ import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
 import { businesses, businessFor, replyPrompt, polir, problemaNaMarcacao, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen, dentroDaJanela } from "./businesses.js";
-import { understandMedia } from "./media.js";
+import { understandMedia, formatoGravado, paraOgg } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
 import { pedidoDeMarcacao } from "./appointment.js";
@@ -1743,34 +1740,12 @@ let finalPath = file.path;
 let finalMime = file.mimetype;
 let finalName = file.originalname;
 
-if (
-  file.mimetype.includes("webm") ||
-  file.originalname.toLowerCase().endsWith(".webm") ||
-  file.mimetype === "application/octet-stream"
-) {
+const formato = file.mimetype === "application/octet-stream" ? "webm" : formatoGravado(file.mimetype, file.originalname);
+
+if (formato) {
   const outputPath = `${file.path}.ogg`;
 
-  await new Promise((resolve, reject) => {
-  ffmpeg(file.path)
-    .inputFormat("webm")
-    .noVideo()
-    .audioCodec("libopus")
-    .audioChannels(1)
-    .audioFrequency(48000)
-    .audioBitrate("32k")
-    .format("ogg")
-    .outputOptions([
-  "-application", "voip",
-  "-frame_duration", "20",
-  "-vn"
-])
-    .on("end", resolve)
-    .on("error", (err) => {
-      console.error("FFMPEG ERROR:", err.message);
-      reject(err);
-    })
-    .save(outputPath);
-});
+  await paraOgg(file.path, outputPath, formato);
 
   finalPath = outputPath;
   finalMime = "audio/ogg";

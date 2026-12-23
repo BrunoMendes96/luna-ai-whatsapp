@@ -115,6 +115,24 @@ function getLastMessageTime(conversation) {
   return formatTime(conversation.history[conversation.history.length - 1]?.created_at);
 }
 
+// O WhatsApp ignora a rotação gravada pelo telemóvel: a fotografia é endireitada antes de sair.
+async function endireitar(file) {
+  if (!/^image\/(jpeg|heic|heif)$/i.test(file.type)) return file;
+
+  try {
+    const imagem = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const escala = Math.min(1, 2048 / Math.max(imagem.width, imagem.height));
+    const tela = document.createElement("canvas");
+    tela.width = Math.round(imagem.width * escala);
+    tela.height = Math.round(imagem.height * escala);
+    tela.getContext("2d").drawImage(imagem, 0, 0, tela.width, tela.height);
+    const blob = await new Promise((resolve) => tela.toBlob(resolve, "image/jpeg", 0.9));
+    return blob ? new File([blob], "foto.jpg", { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
+}
+
 function isAdmin(user) {
   return user?.role === "admin";
 }
@@ -169,6 +187,7 @@ function App() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [view, setView] = useState("conversas");
+  const [estadoMovel, setEstadoMovel] = useState("");
   const [confirming, setConfirming] = useState(null);
 
   const interactedRef = useRef(false);
@@ -231,6 +250,12 @@ function App() {
     total: visibleConversations.filter((item) => (item.status || "Novo Lead") === status).length
   }));
 
+
+  // No telemóvel vê-se um estado de cada vez; abre no primeiro que precisa de atenção.
+  const estadoVisivel = estadoMovel ||
+    ["Aguardando Confirmação", "Novo Lead", "Em Atendimento", "Fechado", "Perdido"].find((estado) =>
+      visibleConversations.some((item) => (item.status || "Novo Lead") === estado)) ||
+    "Novo Lead";
 
   function addToast(message, erro = false) {
     const id = Date.now() + Math.random();
@@ -612,15 +637,15 @@ function App() {
       <ToastArea toasts={toasts} />
 
       <div className="max-w-[1900px] mx-auto">
-        <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-5">
-          <div>
-            <h1 className="text-3xl font-black text-purple-300">
+        <div className="flex justify-between items-start lg:items-center gap-3 mb-4 md:mb-5">
+          <div className="min-w-0">
+            <h1 className="text-2xl md:text-3xl font-black text-purple-300">
               {currentUser?.company || "Luna Studio"}
             </h1>
 
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              <p className="text-zinc-400 text-sm">
-                {currentUser?.name} • {currentUser?.email}
+              <p className="text-zinc-400 text-sm truncate max-w-full">
+                {currentUser?.name}<span className="hidden md:inline"> • {currentUser?.email}</span>
               </p>
               <span
                 className={`w-2 h-2 rounded-full ${
@@ -633,7 +658,7 @@ function App() {
             </div>
           </div>
 
-          <div className="flex gap-2 items-start">
+          <div className="flex gap-2 items-start shrink-0">
             <Aparencia />
           <button
             onClick={logout}
@@ -644,15 +669,16 @@ function App() {
           </div>
         </div>
 
-        <nav className="flex flex-wrap gap-2 mb-5" aria-label="Secções">
+        <nav className="fixed bottom-0 inset-x-0 z-30 flex gap-1 p-1.5 pb-[calc(env(safe-area-inset-bottom)+6px)] bg-[var(--card)] border-t border-zinc-800 md:static md:z-auto md:flex-wrap md:gap-2 md:p-0 md:bg-transparent md:border-0 md:mb-5" aria-label="Secções">
           {[["conversas", "Conversas"], ["agenda", "Agenda"], ...(isAdmin(currentUser) ? [["definicoes", "A minha empresa"], ["teste", "Experimentar"]] : []), ...(currentUser?.owner ? [["clientes", "Empresas"]] : [])].map(([id, label]) => (
             <button
               key={id}
               onClick={() => setView(id)}
               aria-current={view === id ? "page" : undefined}
-              className={`rounded-xl px-4 py-2 text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
+              className={`flex-1 min-w-0 md:flex-none rounded-xl px-1 md:px-4 py-2 text-[11px] md:text-sm border ${view === id ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
             >
-              {label}
+              <span className="md:hidden">{{ definicoes: "Empresa", teste: "Testar", clientes: "Clientes" }[id] || label}</span>
+              <span className="hidden md:inline">{label}</span>
             </button>
           ))}
         </nav>
@@ -706,7 +732,7 @@ function App() {
             className="w-full bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 outline-none text-sm focus:border-purple-500"
           />
 
-          <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 text-sm flex justify-between items-center">
+          <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl px-4 py-3 text-sm hidden md:flex justify-between items-center">
             <span className="text-zinc-400">Contactos ativos</span>
             <strong>{activeLeads}</strong>
           </div>
@@ -714,7 +740,21 @@ function App() {
 
         <DragDropContext onDragEnd={handleDragEnd}>
           <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_460px] gap-5 mb-5">
-            <div className="flex gap-4 overflow-x-auto pb-2">
+            <div className="min-w-0">
+            <div className="grid grid-cols-3 gap-2 mb-3 md:hidden" role="group" aria-label="Estado dos contactos">
+              {STATUS_OPTIONS.map((status) => (
+                <button
+                  key={status}
+                  onClick={() => setEstadoMovel(status)}
+                  aria-pressed={estadoVisivel === status}
+                  className={`rounded-xl border px-1 py-1.5 text-[11px] leading-tight ${estadoVisivel === status ? "border-purple-500 bg-purple-500/20 font-bold" : "border-zinc-800 text-zinc-400"}`}
+                >
+                  <span className="block text-base font-black">{visibleConversations.filter((item) => (item.status || "Novo Lead") === status).length}</span>
+                  {statusLabel(status)}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-4 md:overflow-x-auto pb-2">
               {STATUS_OPTIONS.map((status) => (
                 <Column
                   key={status}
@@ -728,8 +768,10 @@ function App() {
                   followUp={followUp}
                   generateSuggestion={generateSuggestion}
                   socket={socket}
+                  noTelemovel={estadoVisivel === status}
                 />
               ))}
+            </div>
             </div>
 
             <LeadPanel
@@ -765,7 +807,7 @@ function App() {
           <FinanceCard title="Fechados" value={closedLeads} subtitle="Contactos ganhos" />
         </div>
 
-        <div className="mb-5">
+        <div className="mb-5 hidden md:block">
           <div className="entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
             <h2 className="font-bold">Onde estão os teus contactos</h2>
             <p className="text-xs text-zinc-400 mb-4">{visibleConversations.length} no total</p>
@@ -803,7 +845,8 @@ function Column({
   updateStatus,
   followUp,
   generateSuggestion,
-  socket
+  socket,
+  noTelemovel
 }) {
   const filtered = conversations
     .filter((item) => (item.status || "Novo Lead") === status)
@@ -835,7 +878,7 @@ function Column({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          className={`coluna shrink-0 w-[260px] lg:w-auto lg:flex-1 lg:min-w-0 border rounded-2xl overflow-hidden flex flex-col ${
+          className={`coluna w-full md:shrink-0 md:w-[260px] lg:w-auto lg:flex-1 lg:min-w-0 border rounded-2xl overflow-hidden flex-col ${noTelemovel ? "flex" : "hidden md:flex"} ${
             snapshot.isDraggingOver ? "border-purple-500 bg-purple-500/10" : "border-zinc-800"
           }`}
         >
@@ -844,7 +887,7 @@ function Column({
             <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{filtered.length}</span>
           </div>
 
-          <div className="lista h-[236px] overflow-y-auto p-2 space-y-2">
+          <div className="lista min-h-[120px] max-h-[60vh] md:h-[236px] overflow-y-auto p-2 space-y-2">
             {filtered.map((conversation, index) => {
               const isSelected = selectedConversation?.phone === conversation.phone;
 
@@ -1000,8 +1043,9 @@ async function startRecording() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
+    // O iPhone não grava em webm, só em mp4.
     const mediaRecorder = new MediaRecorder(stream, {
-      mimeType: "audio/webm"
+      mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4"
     });
 
     mediaRecorderRef.current = mediaRecorder;
@@ -1028,9 +1072,11 @@ async function stopRecording(phone) {
     if (!recorder || recorder.state !== "recording") return;
 
     recorder.onstop = async () => {
-      const audioBlob = new Blob(audioChunksRef.current, {
-        type: "audio/webm"
-      });
+      // O microfone desliga-se sempre, mesmo que o envio falhe.
+      recorder.stream.getTracks().forEach((track) => track.stop());
+
+      const tipo = recorder.mimeType.includes("mp4") ? "audio/mp4" : "audio/webm";
+      const audioBlob = new Blob(audioChunksRef.current, { type: tipo });
 
       if (audioBlob.size < 5000) {
         addToast("Áudio muito curto. Grave por mais tempo.", true);
@@ -1038,8 +1084,8 @@ async function stopRecording(phone) {
         return;
       }
 
-const audioFile = new File([audioBlob], "audio.webm", {
-  type: "audio/webm"
+const audioFile = new File([audioBlob], tipo === "audio/mp4" ? "audio.m4a" : "audio.webm", {
+  type: tipo
 });
 
       const formData = new FormData();
@@ -1062,8 +1108,6 @@ const audioFile = new File([audioBlob], "audio.webm", {
       addToast("Áudio enviado");
       setIsRecording(false);
       audioChunksRef.current = [];
-
-      recorder.stream.getTracks().forEach((track) => track.stop());
     };
 
     recorder.requestData();
@@ -1086,7 +1130,7 @@ async function handleFileUpload(event, phone) {
 
     const formData = new FormData();
 
-    formData.append("file", file);
+    formData.append("file", await endireitar(file));
     formData.append("phone", phone);
 
     const response = await authFetch(`${API_URL}/api/send-media`, {
@@ -1170,7 +1214,7 @@ async function handleFileUpload(event, phone) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-4 flex flex-col [&>*]:shrink-0">
         <div className="mb-3">
           <InfoBox label="Não lidas" value={conversation.unread_count || 0} />
         </div>
@@ -1289,7 +1333,7 @@ async function handleFileUpload(event, phone) {
         </div>
 
         <div
-          className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3"
+          className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3 order-first md:order-none"
           onClick={() => markAsRead(conversation.phone)}
         >
           <div className="flex justify-between items-center mb-3">
@@ -1330,7 +1374,7 @@ async function handleFileUpload(event, phone) {
 </button>
 </div>
 
-        <div className="mb-3">
+        <div className="my-2">
           <label className="block cursor-pointer rounded-xl border border-white/10 px-3 py-2 text-xs text-center mb-2">
           Escolher ficheiro
           <input
