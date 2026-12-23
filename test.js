@@ -100,6 +100,13 @@ assert.deepEqual(pedidoDeMarcacao([cliente("quinta às 3 da tarde")]), { data: "
 assert.equal(pedidoDeMarcacao([cliente("dia 3 às 17h30")]).data, "2030-02-03");
 assert.equal(pedidoDeMarcacao([cliente("amanhã às 10h"), cliente("obrigado")]).novo, false);
 assert.equal(pedidoDeMarcacao([cliente("amanhã"), { role: "assistant", content: "Marcação confirmada 😊" }, cliente("às 10h")]).data, "");
+const audio = pedidoDeMarcacao([
+  { role: "user", content: "[Áudio] quero uma marcação para amanhã, às três horas", created_at: "2026-12-23T12:00:00Z" },
+  { role: "assistant", content: "Tenho às 14h, 15h e 16h. Preferes 15h?" },
+  { role: "user", content: "Sim", created_at: "2026-12-23T12:01:00Z" }
+]);
+assert.deepEqual(audio, { data: "2026-12-24", hora: "15:00", novo: true });
+
 console.log("OK pedido");
 
 // áudio gravado no iPhone (mp4) tem de sair em ogg

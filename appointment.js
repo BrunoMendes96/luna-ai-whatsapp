@@ -39,17 +39,37 @@ function paraData(achado, texto, quando) {
   return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === montar() ? montar() : "";
 }
 
+const NUMEROS = ["uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze"];
+
+// Os áudios chegam com a hora por extenso: "às três horas" passa a "às 3 horas".
+const porAlgarismos = (texto) => texto.replace(
+  new RegExp(`(?<=(?<![a-zà-ú])às\\s+)(${NUMEROS.join("|")})(?![a-zà-ú])|(?<![a-zà-ú])(${NUMEROS.join("|")})(?=\\s+(?:horas|da (?:manhã|tarde)))`, "g"),
+  (n) => NUMEROS.indexOf(n) + 1
+);
+
+// "Sim" a "Preferes 15h?" vale como o cliente ter dito a hora.
+function horaAceite(texto, anterior) {
+  if (!/^\s*(sim|pode ser|ok|está bem|isso|combinado|perfeito|claro)(?![a-zà-ú])/.test(texto) || anterior?.role !== "assistant") return "";
+  const pergunta = String(anterior.content || "").toLowerCase().match(/[^.!?]*\?/g)?.pop() || "";
+  return (pergunta.match(/\d{1,2}(?:h|:\d{2})/g) || []).length === 1 ? ` ${pergunta}` : "";
+}
+
 function paraHora(achado, texto) {
   const [, h, min = "00"] = achado.match(/(\d{1,2})(?:\s*[h:]\s*(\d{2}))?/);
-  const hora = Number(h) < 12 && /da (tarde|noite)/.test(texto) ? Number(h) + 12 : Number(h);
+  const tarde = /da (tarde|noite)/.test(texto) || (Number(h) >= 1 && Number(h) < 8 && !/da manhã/.test(texto));
+  const hora = Number(h) < 12 && tarde ? Number(h) + 12 : Number(h);
   return hora < 24 && Number(min) < 60 ? `${dois(hora)}:${min}` : "";
 }
 
 // Junta o dia e a hora ditos em mensagens diferentes, desde a última marcação confirmada.
 export function pedidoDeMarcacao(history) {
   const desde = history.findLastIndex((m) => m.role === "assistant" && m.content?.startsWith("Marcação confirmada"));
-  const falas = history.slice(desde + 1).filter((m) => m.role === "user").slice(-4)
-    .map((m) => ({ texto: String(m.content || "").toLowerCase(), quando: m.created_at }));
+  const recentes = history.slice(desde + 1);
+  const falas = recentes.flatMap((m, i) => {
+    if (m.role !== "user") return [];
+    const texto = porAlgarismos(String(m.content || "").toLowerCase());
+    return [{ texto: texto + horaAceite(texto, recentes[i - 1]), quando: m.created_at }];
+  }).slice(-4);
   const contexto = falas.map((f) => f.texto).join(" ");
   const pedido = { data: "", hora: "", novo: false };
 
