@@ -998,6 +998,7 @@ app.get("/api/conversations", async (req, res) => {
       grouped[item.phone] = {
         phone: item.phone,
         status: item.status || "Novo Lead",
+        ia_off: Boolean(item.ia_off),
         customer_name: item.customer_name || "",
         notes: item.notes || "",
         profile_name: item.profile_name || "",
@@ -1045,6 +1046,20 @@ app.get("/api/conversations", async (req, res) => {
       ? list
       : list.filter((item) => item.assigned_to_email === req.user.email)
   );
+});
+
+app.post("/api/conversations/ia", requireLead, async (req, res) => {
+  const { phone, off } = req.body;
+  if (typeof off !== "boolean") return res.status(400).json({ error: "Indica se a IA fica ligada ou desligada" });
+
+  const { error } = await supabase
+    .from("conversations")
+    .update({ ia_off: off })
+    .eq("company_id", companyId())
+    .eq("phone", phone);
+
+  if (error) return res.status(500).json({ error: error.message });
+  res.json({ success: true });
 });
 
 app.post("/api/conversations/status", requireLead, async (req, res) => {
@@ -1295,34 +1310,7 @@ async function handleIncoming(value) {
       assignedAgent
     });
 
-    // "Em Atendimento" é a pessoa a tratar do cliente: a IA fica calada até o tirarem de lá.
-    const { data: primeira } = await supabase
-      .from("conversations")
-      .select("status")
-      .eq("company_id", companyId())
-      .eq("phone", from)
-      .order("created_at", { ascending: true })
-      .limit(1);
-
-    if (primeira?.[0]?.status === "Em Atendimento") {
-      emitRealtime("typing", { phone: from, typing: false });
-      return;
-    }
-
     const history = await getHistory(from);
-
-    const response = await openai.responses.create({
-      model: process.env.AI_MODEL || "gpt-4.1-mini",
-      input: await aiPrompt(history)
-    }).catch((e) => {
-      console.error("ERRO IA:", e.message);
-      return {}; // sem IA, segue a resposta de reserva
-    });
-
-    const reply = polir(
-      response.output_text ||
-      "Obrigada pela mensagem 😊 Vou verificar e já te respondo."
-    );
 
     const pedido = pedidoDeMarcacao(history);
 
@@ -1336,6 +1324,33 @@ async function handleIncoming(value) {
         .eq("company_id", companyId())
         .eq("phone", from);
     }
+
+    // IA OFF neste contacto: responde só a pessoa. O interruptor fica na primeira linha, como o estado.
+    const { data: primeira } = await supabase
+      .from("conversations")
+      .select("ia_off")
+      .eq("company_id", companyId())
+      .eq("phone", from)
+      .order("created_at", { ascending: true })
+      .limit(1);
+
+    if (primeira?.[0]?.ia_off) {
+      emitRealtime("typing", { phone: from, typing: false });
+      return;
+    }
+
+    const response = await openai.responses.create({
+      model: process.env.AI_MODEL || "gpt-4.1-mini",
+      input: await aiPrompt(history)
+    }).catch((e) => {
+      console.error("ERRO IA:", e.message);
+      return {}; // sem IA, segue a resposta de reserva
+    });
+
+    const reply = polir(
+      response.output_text ||
+      "Obrigada pela mensagem 😊 Vou verificar e já te respondo."
+    );
 
     await saveMessage(from, "assistant", reply, {
       assignedAgent

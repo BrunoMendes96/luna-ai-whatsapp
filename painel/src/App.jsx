@@ -133,6 +133,23 @@ async function endireitar(file) {
   }
 }
 
+function BotaoIA({ conversation, onToggle }) {
+  const off = conversation.ia_off;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle(conversation.phone, !off);
+      }}
+      aria-label={off ? "IA desligada neste contacto. Ligar" : "IA ligada neste contacto. Desligar"}
+      className={`botao-ia shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${off ? "border-red-500/50 bg-red-500/10 text-red-400" : "border-green-500/40 bg-green-500/10 text-green-400"}`}
+    >
+      {off ? "IA OFF" : "IA ON"}
+    </button>
+  );
+}
+
 function isAdmin(user) {
   return user?.role === "admin";
 }
@@ -397,6 +414,7 @@ function App() {
 
   const generateSuggestion = (phone) => act("/api/ai-suggestion", { phone }, "Sugestão pronta");
   const followUp = (phone) => act("/api/follow-up", { phone }, "Lembrete enviado");
+  const toggleIA = (phone, off) => act("/api/conversations/ia", { phone, off }, off ? "IA desligada neste contacto" : "IA ligada neste contacto");
   const markAsRead = (phone) => act("/api/conversations/read", { phone });
 
   async function sendManualMessage(phone) {
@@ -765,6 +783,7 @@ function App() {
                   setSelectedConversation={setSelectedConversation}
                   typingUsers={typingUsers}
                   updateStatus={updateStatus}
+                  toggleIA={toggleIA}
                   followUp={followUp}
                   generateSuggestion={generateSuggestion}
                   socket={socket}
@@ -783,6 +802,7 @@ function App() {
               agents={agents}
               onlineAgents={onlineAgents}
               updateStatus={updateStatus}
+              toggleIA={toggleIA}
               updateDetails={updateDetails}
               updateTags={updateTags}
               assignAgent={assignAgent}
@@ -843,6 +863,7 @@ function Column({
   setSelectedConversation,
   typingUsers,
   updateStatus,
+  toggleIA,
   followUp,
   generateSuggestion,
   socket,
@@ -933,7 +954,10 @@ function Column({
 
                       <div className="mb-2">
                         <p className="text-xs truncate">{getLastMessage(conversation)}</p>
-                        <p className="text-xs text-zinc-400 mt-0.5">{getLastMessageTime(conversation)}{status === "Em Atendimento" && " · IA em pausa"}</p>
+                        <div className="flex items-center justify-between gap-2 mt-0.5">
+                          <span className="text-xs text-zinc-400">{getLastMessageTime(conversation)}</span>
+                          <BotaoIA conversation={conversation} onToggle={toggleIA} />
+                        </div>
                       </div>
 
                       {conversation.summary && (
@@ -1000,6 +1024,7 @@ function LeadPanel({
   agents,
   onlineAgents,
   updateStatus,
+  toggleIA,
   updateDetails,
   updateTags,
   assignAgent,
@@ -1176,6 +1201,7 @@ async function handleFileUpload(event, phone) {
                 <span className="text-xs text-zinc-400">
                   {formatDateTime(conversation.last_activity)}
                 </span>
+                <BotaoIA conversation={conversation} onToggle={toggleIA} />
               </div>
             </div>
           </div>
