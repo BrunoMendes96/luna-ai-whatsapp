@@ -1590,20 +1590,25 @@ function Appointments({ appointments, onEdit }) {
         <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{appointments.length}</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Uma linha por marcação, a ocupar a largura toda: quem e o quê à esquerda, quando e quanto à direita. */}
+      <ul className="space-y-2">
         {[...appointments].sort((a, b) => String(a.appointment_date).localeCompare(String(b.appointment_date))).map((item) => (
-          <div key={item.id} className="bg-[var(--card2)] border border-white/10 rounded-xl p-3">
-            <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>
-            <p className="text-xs text-zinc-400">{item.phone}</p>
-            <p className="text-xs mt-2">{item.service}</p>
-            <p className="text-xs text-green-400">{formatSlot(item.appointment_date)}</p>
-            <p className="text-xs text-emerald-400 font-bold">{formatMoney(item.price)}</p>
-            <button type="button" className="mt-2 w-full rounded-lg border border-white/10 py-1.5 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>
+          <li key={item.id} className="bg-[var(--card2)] border border-white/10 rounded-xl p-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex-1 min-w-[130px]">
+              <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>
+              <p className="text-xs text-zinc-400">{item.phone}</p>
+            </div>
+            <p className="flex-1 min-w-[100px] text-sm">{item.service}</p>
+            <div className="text-right">
+              <p className="text-sm text-green-400">{formatSlot(item.appointment_date)}</p>
+              <p className="text-xs text-emerald-400 font-bold">{formatMoney(item.price)}</p>
+            </div>
+            <button type="button" className="rounded-lg border border-white/10 px-4 py-2 text-xs max-sm:w-full" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>
               Editar
             </button>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
