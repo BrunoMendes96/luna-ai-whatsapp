@@ -401,6 +401,7 @@ async function getAgentsDashboard() {
     .select("phone, price, confirmed")
     .eq("company_id", companyId())
     .eq("confirmed", true).order("created_at", { ascending: true }));
+  appointments?.splice(0, appointments.length, ...appointments.filter((a) => a.phone !== "bloqueio"));
 
   if (appointmentsError) throw appointmentsError;
 
@@ -1637,6 +1638,30 @@ app.post("/api/confirm-appointment", requireLead, async (req, res) => {
     res.status(500).json({
       error: error.message
     });
+  }
+});
+
+// Almoço ou sair mais cedo: ocupa a agenda como uma marcação, sem cliente nem mensagem.
+app.post("/api/block", requireAdmin, async (req, res) => {
+  try {
+    const { date, de, ate } = req.body;
+    const minutos = (h) => Number(String(h).slice(0, 2)) * 60 + Number(String(h).slice(3));
+    const duration = minutos(ate) - minutos(de);
+    if (!(duration >= 5)) return res.status(400).json({ error: "A hora de fim tem de ser depois da de início" });
+
+    const problema = problemaNaMarcacao(await getBusiness(), `${date} ${de}`, duration, await companyAppointments());
+    if (problema) return res.status(400).json({ error: problema.replace(" Escolhe outra hora.", "") });
+
+    const { error } = await supabase.from("appointments").insert({
+      company_id: companyId(), customer_name: "Indisponível", phone: "bloqueio", service: "Não atendo",
+      appointment_date: `${date} ${de}`, price: 0, duration, confirmed: true
+    });
+    if (error) return res.status(500).json({ error: error.message });
+
+    emitRealtime("appointment_confirmed", { phone: "bloqueio" });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
   }
 });
 

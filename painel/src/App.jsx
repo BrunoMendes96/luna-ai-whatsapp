@@ -247,7 +247,7 @@ function App() {
   }, [visibleConversations, selectedConversation]);
 
   const visibleAppointments = useMemo(() => {
-    if (!currentUser || isAdmin(currentUser)) return appointments;
+    if (!currentUser || isAdmin(currentUser)) return appointments.filter((item) => item.phone !== "bloqueio");
 
     const allowedPhones = new Set(visibleConversations.map((item) => item.phone));
     return appointments.filter((item) => allowedPhones.has(item.phone));
@@ -710,10 +710,10 @@ function App() {
         </nav>
 
         {view === "agenda" && (
-          <>
-            <Agenda api={authFetch} baseUrl={API_URL} appointments={appointments} onEdit={setEditing} />
+          <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-4 lg:items-start">
+            <Agenda api={authFetch} baseUrl={API_URL} appointments={appointments} onEdit={setEditing} admin={isAdmin(currentUser)} />
             <Appointments appointments={visibleAppointments} onEdit={setEditing} />
-          </>
+          </div>
         )}
         {/* Depois de aberta fica escondida: mudar de separador não apaga o que ainda não foi guardado. */}
         {(view === "definicoes" || abriuEmpresa) && (
@@ -1233,7 +1233,7 @@ async function handleFileUpload(event, phone) {
 }
 
   return (
-    <div className="bg-[var(--card)] border border-zinc-800 rounded-3xl overflow-hidden fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] overflow-y-auto shadow-2xl 2xl:shadow-none 2xl:static 2xl:w-auto 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-32px)] flex flex-col">
+    <div className="bg-[var(--card)] border border-zinc-800 rounded-3xl overflow-hidden fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] shadow-2xl 2xl:shadow-none 2xl:static 2xl:w-auto 2xl:sticky 2xl:top-4 2xl:h-[calc(100vh-32px)] flex flex-col">
       <div className="p-4 border-b border-white/10 bg-gradient-to-r from-purple-500/10 to-transparent">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -1265,7 +1265,22 @@ async function handleFileUpload(event, phone) {
           </button>
         </div>
 
-        <div className={`grid ${admin ? "grid-cols-3" : "grid-cols-2"} gap-2 mt-4`}>
+      </div>
+
+      <div className="flex-1 min-h-0 flex flex-col gap-2 p-3">
+        {(conversation.status || "").includes("Aguardando") && (
+          <button
+            onClick={() => confirmAppointment(conversation)}
+            className="shrink-0 w-full bg-green-500/10 border border-green-500/20 text-green-300 rounded-xl py-2 text-xs font-bold"
+          >
+            Confirmar marcação
+          </button>
+        )}
+
+        <details key={conversation.phone} className="shrink-0 bg-[var(--bg)] border border-white/10 rounded-xl">
+          <summary className="cursor-pointer px-3 py-2.5 text-xs font-bold">Estado e dados do contacto</summary>
+          <div className="max-h-[45vh] overflow-y-auto px-3 pb-1">
+        <div className={`grid ${admin ? "grid-cols-3" : "grid-cols-2"} gap-2 mb-3`}>
           <button
             onClick={() => followUp(conversation.phone)}
             className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
@@ -1289,13 +1304,6 @@ async function handleFileUpload(event, phone) {
             </button>
           )}
         </div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto p-4 flex flex-col [&>*]:shrink-0">
-        <div className="mb-3">
-          <InfoBox label="Não lidas" value={conversation.unread_count || 0} />
-        </div>
-
         <div className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3">
           <p className="text-xs text-zinc-400 mb-2">Estado</p>
           <select
@@ -1310,14 +1318,6 @@ async function handleFileUpload(event, phone) {
             ))}
           </select>
 
-          {(conversation.status || "").includes("Aguardando") && (
-            <button
-              onClick={() => confirmAppointment(conversation)}
-              className="w-full mt-2 bg-green-500/10 border border-green-500/20 text-green-300 rounded-xl py-2 text-xs"
-            >
-              Confirmar marcação
-            </button>
-          )}
         </div>
 
         <div className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3">
@@ -1361,25 +1361,6 @@ async function handleFileUpload(event, phone) {
           </div>
         )}
 
-        {conversation.ai_suggestion && (
-          <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-3 mb-3">
-            <p className="text-xs text-blue-300 mb-1">Sugestão de resposta</p>
-            <p className="text-xs text-zinc-300 leading-relaxed">{conversation.ai_suggestion}</p>
-
-            <button
-              onClick={() =>
-                setReplyMessage((prev) => ({
-                  ...prev,
-                  [conversation.phone]: conversation.ai_suggestion
-                }))
-              }
-              className="mt-3 bg-blue-500/20 text-blue-300 rounded-xl px-3 py-2 text-xs"
-            >
-              Usar sugestão
-            </button>
-          </div>
-        )}
-
         <div className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3">
           <p className="text-xs text-zinc-400 mb-2">Dados do contacto</p>
 
@@ -1409,8 +1390,11 @@ async function handleFileUpload(event, phone) {
           />
         </div>
 
+          </div>
+        </details>
+
         <div
-          className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3 order-first"
+          className="relative flex-1 min-h-0 flex flex-col bg-[var(--bg)] border border-white/10 rounded-2xl p-3"
           onClick={() => markAsRead(conversation.phone)}
         >
           {typingUsers[conversation.phone] && (
@@ -1418,13 +1402,35 @@ async function handleFileUpload(event, phone) {
           )}
 
           {/* "relative": sem ele, o texto escondido das bolhas (sr-only) estica o painel inteiro. */}
-          <div ref={historicoRef} className="relative h-[55vh] md:h-[320px] overflow-y-auto overscroll-contain space-y-2 pr-1">
+          <div ref={historicoRef} className="relative flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2 pr-1">
             {conversation.history?.length ? (
               conversation.history.map((msg, index) => <MessageBubble key={index} msg={msg} />)
             ) : (
               <p className="text-xs text-zinc-400">Nenhuma mensagem ainda.</p>
             )}
           </div>
+        </div>
+
+        <div className="shrink-0 max-h-[25vh] overflow-y-auto empty:hidden">
+        {conversation.ai_suggestion && (
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-3 mb-3">
+            <p className="text-xs text-blue-300 mb-1">Sugestão de resposta</p>
+            <p className="text-xs text-zinc-300 leading-relaxed">{conversation.ai_suggestion}</p>
+
+            <button
+              onClick={() =>
+                setReplyMessage((prev) => ({
+                  ...prev,
+                  [conversation.phone]: conversation.ai_suggestion
+                }))
+              }
+              className="mt-3 bg-blue-500/20 text-blue-300 rounded-xl px-3 py-2 text-xs"
+            >
+              Usar sugestão
+            </button>
+          </div>
+        )}
+
         </div>
       </div>
 
@@ -1478,15 +1484,6 @@ async function handleFileUpload(event, phone) {
           </>
         )}
       </div>
-    </div>
-  );
-}
-
-function InfoBox({ label, value }) {
-  return (
-    <div className="bg-[var(--bg)] border border-white/10 rounded-xl p-3">
-      <p className="text-xs text-zinc-400">{label}</p>
-      <p className="text-xs text-purple-300 font-bold mt-1">{value}</p>
     </div>
   );
 }
@@ -1602,13 +1599,13 @@ function FinanceCard({ title, value, subtitle }) {
 
 function Appointments({ appointments, onEdit }) {
   return (
-    <div className="mt-5 bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
+    <div className="bg-[var(--card)] border border-zinc-800 rounded-2xl p-4">
       <div className="flex justify-between items-center mb-4">
         <h2 className="font-bold">Todas as marcações</h2>
         <span className="bg-white/10 px-2 py-1 rounded-lg text-xs">{appointments.length}</span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {[...appointments].sort((a, b) => String(a.appointment_date).localeCompare(String(b.appointment_date))).map((item) => (
           <div key={item.id} className="bg-[var(--card2)] border border-white/10 rounded-xl p-3">
             <p className="font-bold text-sm">{item.customer_name || "Cliente"}</p>

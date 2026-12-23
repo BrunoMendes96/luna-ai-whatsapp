@@ -66,13 +66,30 @@ function useApi(api, url) {
   return { data, error, load };
 }
 
-export function Agenda({ api, baseUrl, appointments, onEdit }) {
+export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
   const [date, setDate] = useState(today);
   const { data, error, load } = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
 
   useEffect(() => {
     load();
   }, [appointments]);
+
+  const [de, setDe] = useState("");
+  const [ate, setAte] = useState("");
+  const [aviso, setAviso] = useState("");
+
+  async function enviar(url, body, method) {
+    setAviso("");
+    try {
+      const response = await post(api, url, body, method);
+      if (!response.ok) return setAviso((await response.json()).error);
+      setDe("");
+      setAte("");
+      load();
+    } catch {
+      setAviso("Não foi possível guardar. Tenta outra vez.");
+    }
+  }
 
   return (
     <section className={card}>
@@ -87,13 +104,18 @@ export function Agenda({ api, baseUrl, appointments, onEdit }) {
       {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
       {data && data.length === 0 && <p className="text-zinc-400 text-sm">Fechado neste dia.</p>}
       <ul className="space-y-2">
-        {data?.map((slot, i) => slot.livre ? null : (
+        {data?.map((slot, i) => slot.livre || (slot.marcacao.id && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) !== i) ? null : (
           <li key={`${slot.hora}-${slot.marcacao?.id || ""}`} className="flex gap-4 rounded-xl border px-3 py-3 text-sm border-purple-500 bg-purple-500/10">
             <strong className="w-12">{slot.hora}</strong>
             <span>
               {`${slot.marcacao.customer_name}: ${slot.marcacao.service}${slot.marcacao.appointment_date ? ` (começa às ${slot.marcacao.appointment_date.slice(-5)}${slot.marcacao.duration ? `, demora ${tempo(slot.marcacao.duration)}` : ""})` : ""}`}
             </span>
-            {slot.marcacao?.id && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
+            {slot.marcacao?.phone === "bloqueio" && admin && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
+              <button type="button" className="ml-auto self-center shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-1.5" onClick={() => enviar(`${baseUrl}/api/appointments/${slot.marcacao.id}`, { cancelar: true }, "PUT")}>
+                Voltar a atender
+              </button>
+            )}
+            {slot.marcacao?.id && slot.marcacao.phone !== "bloqueio" && data.findIndex((x) => x.marcacao?.id === slot.marcacao.id) === i && (
               <button type="button" className="ml-auto self-center shrink-0 rounded-lg border border-white/10 bg-[var(--card2)] px-3 py-1.5" aria-label={`Editar a marcação de ${slot.marcacao.customer_name}`} onClick={() => onEdit(slot.marcacao)}>
                 Editar
               </button>
@@ -103,6 +125,18 @@ export function Agenda({ api, baseUrl, appointments, onEdit }) {
       </ul>
       {data?.some((s) => s.livre) && (
         <p className="text-sm text-zinc-400 mt-3">Horas livres: {data.filter((s) => s.livre).map((s) => s.hora).join(", ")}</p>
+      )}
+      {admin && data?.length > 0 && (
+        <form className="mt-4 border-t border-white/10 pt-3" onSubmit={(e) => { e.preventDefault(); enviar(`${baseUrl}/api/block`, { date, de, ate }); }}>
+          <p className="text-sm font-bold">Vais almoçar ou sair mais cedo?</p>
+          <p className="text-xs text-zinc-400 mb-2">Fecha essas horas neste dia. A IA deixa de as dar aos clientes.</p>
+          <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
+            <label>Das<input type="time" required className={`${field} h-11`} value={de} onChange={(e) => setDe(e.target.value)} /></label>
+            <label>Até<input type="time" required className={`${field} h-11`} value={ate} onChange={(e) => setAte(e.target.value)} /></label>
+            <button className={`${primary} h-11 col-span-2 sm:col-span-1`}>Fechar horas</button>
+          </div>
+          {aviso && <p role="alert" className="text-red-300 text-sm mt-2">{aviso}</p>}
+        </form>
       )}
     </section>
   );
