@@ -1051,6 +1051,26 @@ function LeadPanel({
     if (caixa) caixa.scrollTop = caixa.scrollHeight;
   }, [conversation?.phone, conversation?.history?.length]);
   const audioChunksRef = useRef([]);
+  const [segundos, setSegundos] = useState(0);
+
+  function descartar() {
+    const recorder = mediaRecorderRef.current;
+    if (recorder?.state === "recording") {
+      recorder.onstop = () => recorder.stream.getTracks().forEach((track) => track.stop());
+      recorder.stop();
+    }
+    setIsRecording(false);
+  }
+
+  // Mudar de cliente ou fechar deita a gravação fora, para nunca ir parar à pessoa errada.
+  useEffect(() => descartar, [conversation?.phone]);
+
+  useEffect(() => {
+    if (!isRecording) return;
+    setSegundos(0);
+    const relogio = setInterval(() => setSegundos((s) => s + 1), 1000);
+    return () => clearInterval(relogio);
+  }, [isRecording]);
 
   if (!conversation) {
     return (
@@ -1105,6 +1125,7 @@ async function stopRecording(phone) {
     const recorder = mediaRecorderRef.current;
 
     if (!recorder || recorder.state !== "recording") return;
+    setIsRecording(false);
 
     recorder.onstop = async () => {
       // O microfone desliga-se sempre, mesmo que o envio falhe.
@@ -1114,8 +1135,7 @@ async function stopRecording(phone) {
       const audioBlob = new Blob(audioChunksRef.current, { type: tipo });
 
       if (audioBlob.size < 5000) {
-        addToast("Áudio muito curto. Grave por mais tempo.", true);
-        setIsRecording(false);
+        addToast("Áudio muito curto. Grava durante mais tempo.", true);
         return;
       }
 
@@ -1136,20 +1156,14 @@ const audioFile = new File([audioBlob], tipo === "audio/mp4" ? "audio.m4a" : "au
 
       if (!response.ok) {
         addToast(data.error || "Erro ao enviar áudio", true);
-        setIsRecording(false);
         return;
       }
 
       addToast("Áudio enviado");
-      setIsRecording(false);
       audioChunksRef.current = [];
     };
 
-    recorder.requestData();
-
-    setTimeout(() => {
-      recorder.stop();
-    }, 300);
+    recorder.stop();
   } catch (error) {
     console.error(error);
     setIsRecording(false);
@@ -1372,12 +1386,9 @@ async function handleFileUpload(event, phone) {
           className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3 order-first md:order-none"
           onClick={() => markAsRead(conversation.phone)}
         >
-          <div className="flex justify-between items-center mb-3">
-            <p className="text-xs text-zinc-400">Histórico completo</p>
-            {typingUsers[conversation.phone] && (
-              <p className="text-xs text-green-400 italic animate-pulse">a escrever...</p>
-            )}
-          </div>
+          {typingUsers[conversation.phone] && (
+            <p className="text-xs text-green-400 italic animate-pulse mb-2">a escrever…</p>
+          )}
 
           <div ref={historicoRef} className="h-[55vh] md:h-[320px] overflow-y-auto overscroll-contain space-y-2 pr-1">
             {conversation.history?.length ? (
@@ -1390,16 +1401,21 @@ async function handleFileUpload(event, phone) {
       </div>
 
       <div className="p-2 md:p-3 border-t border-white/10 bg-[var(--bg)] flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => (isRecording ? stopRecording(conversation.phone) : startRecording())}
-          aria-label={isRecording ? "Parar e enviar o áudio" : "Gravar áudio"}
-          title={isRecording ? "Parar e enviar" : "Gravar áudio"}
-          className={`shrink-0 w-11 h-11 rounded-xl border ${isRecording ? "bg-red-500 text-[#fff] border-red-400 animate-pulse" : "bg-red-500/20 border-red-500/20 text-red-300"}`}
-        >
-          {isRecording ? "⏹" : (<svg aria-hidden="true" className="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>)}
-        </button>
-
+        {isRecording ? (
+          <>
+            <button type="button" onClick={descartar} aria-label="Apagar a gravação" className="shrink-0 w-11 h-11 rounded-full text-zinc-400">
+              <svg aria-hidden="true" className="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+            </button>
+            <p role="status" className="flex-1 flex items-center justify-center gap-2 text-sm">
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
+              A gravar <span className="tabular-nums">{mmss(segundos)}</span>
+            </p>
+            <button type="button" onClick={() => stopRecording(conversation.phone)} aria-label="Enviar o áudio" className="shrink-0 w-11 h-11 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]">
+              <svg aria-hidden="true" className="mx-auto" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+            </button>
+          </>
+        ) : (
+          <>
         <label title="Escolher ficheiro" className="shrink-0 w-11 h-11 grid place-items-center cursor-pointer rounded-xl border border-white/10">
           <svg aria-hidden="true" className="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.700 4.700L10.200 17.700a1.700 1.700 0 0 1-2.400-2.400L15.500 7.600" /></svg>
           <input
@@ -1410,25 +1426,29 @@ async function handleFileUpload(event, phone) {
           />
         </label>
 
-        <input
-          className="flex-1 min-w-0 h-11 bg-[var(--card)] border border-white/10 rounded-xl px-3 text-xs"
-          aria-label="Resposta por WhatsApp"
-          placeholder={isRecording ? "A gravar… ⏹ para enviar" : "Escreve uma resposta…"}
-          enterKeyHint="send"
-          value={replyMessage[conversation.phone] || ""}
-          onChange={(e) => setReplyMessage((prev) => ({ ...prev, [conversation.phone]: e.target.value }))}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") sendManualMessage(conversation.phone);
-          }}
-        />
+            <input
+              className="flex-1 min-w-0 h-11 bg-[var(--card)] border border-white/10 rounded-full px-4 text-xs"
+              aria-label="Resposta por WhatsApp"
+              placeholder="Mensagem…"
+              enterKeyHint="send"
+              value={replyMessage[conversation.phone] || ""}
+              onChange={(e) => setReplyMessage((prev) => ({ ...prev, [conversation.phone]: e.target.value }))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") sendManualMessage(conversation.phone);
+              }}
+            />
 
-        <button
-          type="button"
-          onClick={() => sendManualMessage(conversation.phone)}
-          className="shrink-0 h-11 bg-blue-500/20 text-blue-300 px-3 rounded-xl text-xs font-bold"
-        >
-          Enviar
-        </button>
+            {/* Sem texto grava áudio; com texto envia. */}
+            <button
+              type="button"
+              onClick={() => (replyMessage[conversation.phone]?.trim() ? sendManualMessage(conversation.phone) : startRecording())}
+              aria-label={replyMessage[conversation.phone]?.trim() ? "Enviar mensagem" : "Gravar áudio"}
+              className="shrink-0 w-11 h-11 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]"
+            >
+              {replyMessage[conversation.phone]?.trim() ? (<svg aria-hidden="true" className="mx-auto" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>) : (<svg aria-hidden="true" className="mx-auto" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>)}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -1443,42 +1463,92 @@ function InfoBox({ label, value }) {
   );
 }
 
-function MessageBubble({ msg }) {
-  const isClient = msg.role === "user";
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function LeitorAudio({ src }) {
+  const audio = useRef(null);
+  const [tocar, setTocar] = useState(false);
+  const [agora, setAgora] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [falhou, setFalhou] = useState(false);
+  const medir = (e) => Number.isFinite(e.target.duration) && setTotal(e.target.duration);
+
+  if (falhou) return <p className="text-zinc-400 italic">Áudio indisponível</p>;
 
   return (
-    <div
-      className={`rounded-xl p-2 text-xs border ${
-        isClient ? "bg-zinc-800 border-zinc-700" : "bg-green-500/10 border-green-500/20"
-      }`}
-    >
-      <div className="flex justify-between mb-1">
-        <span className="text-xs text-zinc-400">{isClient ? "Cliente" : "Luna"}</span>
-        <span className="text-xs text-zinc-400">{formatTime(msg.created_at)}</span>
+    <div className="flex items-center gap-2 w-[220px] max-w-full">
+      <audio
+        ref={audio}
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={medir}
+        onDurationChange={medir}
+        onTimeUpdate={(e) => setAgora(e.target.currentTime)}
+        onPlay={() => setTocar(true)}
+        onPause={() => setTocar(false)}
+        onEnded={() => setAgora(0)}
+        onError={() => setFalhou(true)}
+      />
+      <button
+        type="button"
+        aria-label={tocar ? "Pausar áudio" : "Ouvir áudio"}
+        onClick={() => (tocar ? audio.current.pause() : audio.current.play().catch(() => setFalhou(true)))}
+        className="shrink-0 w-11 h-11 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]"
+      >
+        <svg aria-hidden="true" className="mx-auto" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          {tocar ? <path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" /> : <path d="M8 5v14l11-7z" />}
+        </svg>
+      </button>
+      <input
+        type="range"
+        aria-label="Posição no áudio"
+        min="0"
+        max={total || 1}
+        step="0.1"
+        value={Math.min(agora, total || 1)}
+        onChange={(e) => {
+          audio.current.currentTime = Number(e.target.value);
+          setAgora(Number(e.target.value));
+        }}
+        className="flex-1 min-w-0 accent-[rgb(var(--accent))]"
+      />
+      <span className="shrink-0 text-zinc-400 tabular-nums">{mmss(agora || total)}</span>
+    </div>
+  );
+}
+
+function MessageBubble({ msg }) {
+  const isClient = msg.role === "user";
+  const temMedia = Boolean(msg.media_url);
+  // O nome do ficheiro e as etiquetas não dizem nada a quem lê.
+  let texto = String(msg.content || "").replace(/^\[(Áudio|Foto)\]\s*/, "");
+  if (temMedia && /^Arquivo enviado:/.test(texto)) texto = "";
+
+  return (
+    <div className={`flex ${isClient ? "justify-start" : "justify-end"}`}>
+      <div
+        className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm border ${
+          isClient ? "bg-zinc-800 border-zinc-700 rounded-bl-md" : "bg-purple-500/20 border-purple-500/30 rounded-br-md"
+        }`}
+      >
+        <span className="sr-only">{isClient ? "Cliente:" : "Nós:"}</span>
+
+        {msg.type === "image" && temMedia && (
+          <img src={mediaUrl(msg.media_url)} className="mb-1 rounded-xl max-h-64" alt={isClient ? "Fotografia do cliente" : "Fotografia enviada"} />
+        )}
+
+        {msg.type === "audio" && temMedia && <LeitorAudio src={mediaUrl(msg.media_url)} />}
+
+        {msg.type === "document" && temMedia && (
+          <a href={mediaUrl(msg.media_url)} target="_blank" rel="noreferrer" className="underline block">
+            Abrir documento
+          </a>
+        )}
+
+        {texto && <p className={`break-words ${msg.type === "audio" ? "text-xs text-zinc-300 mt-1" : ""}`}>{texto}</p>}
+
+        <span className="block text-right text-xs text-zinc-400 mt-0.5">{formatTime(msg.created_at)}</span>
       </div>
-
-      <p>{msg.content}</p>
-
-      {msg.type === "image" && msg.media_url && (
-        <img src={mediaUrl(msg.media_url)} className="mt-2 rounded-xl" alt="Imagem recebida" />
-      )}
-
-      {msg.type === "audio" && msg.media_url && (
-        <audio controls className="mt-2 w-full">
-          <source src={mediaUrl(msg.media_url)} />
-        </audio>
-      )}
-
-      {msg.type === "document" && msg.media_url && (
-        <a
-          href={mediaUrl(msg.media_url)}
-          target="_blank"
-          rel="noreferrer"
-          className="text-blue-400 underline mt-2 block"
-        >
-          Abrir documento
-        </a>
-      )}
     </div>
   );
 }
