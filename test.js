@@ -108,6 +108,7 @@ const audio = pedidoDeMarcacao([
 assert.deepEqual(audio, { data: "2026-12-24", hora: "15:00", novo: true });
 assert.equal(pedidoDeMarcacao([{ role: "user", content: "quero furar o nariz, ou melhor, piercing na língua amanhã às 15h" }]).zona, "na língua");
 
+assert.equal(pedidoDeMarcacao([{ role: "user", content: "quero marcar para sexta-feira para 1 da tarde" }]).hora, "13:00");
 console.log("OK pedido");
 
 // áudio gravado no iPhone (mp4) tem de sair em ogg

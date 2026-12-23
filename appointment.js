@@ -8,6 +8,7 @@ const acharHora = (message, contexto = message) =>
     message.match(/\b\d{1,2}h(?:\d{2})?(?![a-zà-ú])/) ||
     message.match(/\b\d{1,2}:\d{2}\b/) ||
     message.match(/\b\d{1,2}\s*horas\b/) ||
+    message.match(/\b\d{1,2}(?=\s*(?:hora )?da (?:tarde|manhã|noite))/) ||
     message.match(/(?<![a-zà-ú])às\s+\d{1,2}\b/) ||
     (/(agend|marcar|marca[çc][aã]o|hor[aá]rio)/.test(contexto) &&
       message.match(/(?<![a-zà-ú])as\s+\d{1,2}\b/));
