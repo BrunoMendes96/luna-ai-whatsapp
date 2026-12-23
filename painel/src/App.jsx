@@ -594,17 +594,18 @@ function App() {
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-[var(--bg)] text-white flex items-center justify-center p-6">
+      <div className="entrada min-h-screen text-white flex items-center justify-center p-6">
         <ToastArea toasts={toasts} />
         <form
           onSubmit={login}
           className="bg-[var(--card)] p-8 rounded-3xl w-full max-w-sm border border-zinc-800 shadow-2xl"
         >
-          <h1 className="text-3xl font-black mb-2 text-purple-300">
+          <div aria-hidden="true" className="marca marca-grande">L</div>
+          <h1 className="titulo text-3xl font-black mb-2 text-center">
             Atendimento
           </h1>
 
-          <p className="text-zinc-400 text-sm mb-6">Entra com a conta da tua empresa</p>
+          <p className="text-zinc-400 text-sm mb-6 text-center">Entra com a conta da tua empresa</p>
 
           <input
             className="w-full bg-zinc-900 border border-zinc-800 p-3 rounded-xl mb-3 outline-none"
@@ -644,7 +645,7 @@ function App() {
 
           <button
             disabled={loginLoading}
-            className="w-full bg-white text-[var(--bg)] p-3 rounded-xl font-bold disabled:opacity-50"
+            className="entrar w-full p-3 rounded-xl font-bold disabled:opacity-50"
           >
             {loginLoading ? "A entrar..." : "Entrar"}
           </button>
@@ -655,7 +656,7 @@ function App() {
 
   return (
     <div
-      className="min-h-screen bg-[var(--bg)] text-white p-4"
+      className="min-h-screen text-white p-4"
       onClick={() => {
         interactedRef.current = true;
       }}
@@ -664,8 +665,10 @@ function App() {
 
       <div className="max-w-[1900px] mx-auto">
         <div className="flex justify-between items-start lg:items-center gap-3 mb-4 md:mb-5">
+          <div className="flex items-center gap-3 min-w-0">
+          <div aria-hidden="true" className="marca">{(currentUser?.company || "Luna Studio").charAt(0)}</div>
           <div className="min-w-0">
-            <h1 className="text-2xl md:text-3xl font-black text-purple-300">
+            <h1 className="titulo text-2xl md:text-3xl font-black">
               {currentUser?.company || "Luna Studio"}
             </h1>
 
@@ -682,6 +685,7 @@ function App() {
                 {socketConnected ? "Em tempo real" : "A ligar de novo"}
               </p>
             </div>
+          </div>
           </div>
 
           <div className="flex gap-2 items-start shrink-0">

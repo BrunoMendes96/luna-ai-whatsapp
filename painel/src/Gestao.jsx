@@ -124,7 +124,21 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
         ))}
       </ul>
       {data?.some((s) => s.livre) && (
-        <p className="text-sm text-zinc-400 mt-3">Horas livres: {data.filter((s) => s.livre).map((s) => s.hora).join(", ")}</p>
+        <div className="mt-4">
+          <p className="text-sm font-bold mb-2">Horas livres{admin && <span className="font-normal text-zinc-400"> (toca numa para a fechar)</span>}</p>
+          <div className="flex flex-wrap gap-2">
+            {data.filter((s) => s.livre).map((s, i) => (
+              <button type="button" key={s.hora} className="hora text-sm" style={{ animationDelay: `${i * 25}ms` }} disabled={!admin} aria-pressed={de === s.hora}
+                onClick={() => {
+                  setDe(s.hora);
+                  // Propõe fechar até à hora seguinte da grelha; a pessoa muda o "Até" se quiser mais.
+                  setAte(data[data.indexOf(s) + 1]?.hora || "");
+                }}>
+                {s.hora}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       {admin && data?.length > 0 && (
         <form className="mt-4 border-t border-white/10 pt-3" onSubmit={(e) => { e.preventDefault(); enviar(`${baseUrl}/api/block`, { date, de, ate }); }}>
