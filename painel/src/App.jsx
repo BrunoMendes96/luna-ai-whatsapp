@@ -232,13 +232,14 @@ function App() {
   }));
 
 
-  function addToast(message) {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message }]);
+  function addToast(message, erro = false) {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev, { id, message, erro }]);
 
+    // Os erros ficam mais tempo, para dar para ler.
     setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 3000);
+    }, erro ? 8000 : 3000);
   }
 
   async function loadConversations(options = {}) {
@@ -301,14 +302,14 @@ function App() {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        alert(data.error || "Não foi possível fazer isso. Tenta outra vez.");
+        addToast(data.error || "Não foi possível fazer isso. Tenta outra vez.", true);
         return;
       }
       if (done) addToast(done);
       await loadConversations({ silent: true });
       return true;
     } catch {
-      alert("Sem ligação ao servidor. Tenta outra vez.");
+      addToast("Sem ligação ao servidor. Tenta outra vez.", true);
     }
   }
 
@@ -338,7 +339,7 @@ function App() {
     const data = await response.json();
 
     if (!response.ok) {
-      alert(data.error || "Erro ao atribuir atendente");
+      addToast(data.error || "Erro ao atribuir atendente", true);
       return;
     }
 
@@ -361,7 +362,7 @@ function App() {
     const data = await response.json();
 
     if (!response.ok) {
-      alert(data.error || "Erro na distribuição automática");
+      addToast(data.error || "Erro na distribuição automática", true);
       return;
     }
 
@@ -386,7 +387,7 @@ function App() {
     const data = await response.json();
 
     if (!response.ok) {
-      alert(data.error || "Erro ao enviar mensagem");
+      addToast(data.error || "Erro ao enviar mensagem", true);
       return;
     }
 
@@ -424,7 +425,7 @@ function App() {
 
       if (!response.ok) {
         if (data.mustChangePassword) setMustChange(true);
-        alert(data.error || "Login inválido");
+        addToast(data.error || "Login inválido", true);
         return;
       }
 
@@ -443,7 +444,7 @@ function App() {
       setPassword("");
       setSession(userSession);
     } catch (error) {
-      alert("Não foi possível entrar. Confirma que o servidor está ligado.");
+      addToast("Não foi possível entrar. Confirma que o servidor está ligado.", true);
       console.error(error);
     } finally {
       setLoginLoading(false);
@@ -732,6 +733,7 @@ function App() {
             </div>
 
             <LeadPanel
+              addToast={addToast}
               conversation={activeConversation}
               currentUser={currentUser}
               typingUsers={typingUsers}
@@ -833,7 +835,7 @@ function Column({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          className={`coluna shrink-0 w-[260px] 2xl:w-auto 2xl:flex-1 2xl:min-w-[210px] border rounded-2xl overflow-hidden flex flex-col ${
+          className={`coluna shrink-0 w-[260px] lg:w-auto lg:flex-1 lg:min-w-0 border rounded-2xl overflow-hidden flex flex-col ${
             snapshot.isDraggingOver ? "border-purple-500 bg-purple-500/10" : "border-zinc-800"
           }`}
         >
@@ -878,9 +880,11 @@ function Column({
                             <span className="text-xs text-green-400 animate-pulse">a escrever</span>
                           )}
 
-                          <span className="bg-purple-500/20 text-purple-300 text-xs px-2 py-1 rounded-lg">
-                            {conversation.unread_count || 0}
-                          </span>
+                          {conversation.unread_count > 0 && (
+                            <span className="bg-purple-500/20 text-purple-300 text-xs px-2 py-1 rounded-lg">
+                              {conversation.unread_count}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -945,6 +949,7 @@ function Column({
 }
 
 function LeadPanel({
+  addToast,
   conversation,
   currentUser,
   typingUsers,
@@ -1012,7 +1017,7 @@ async function startRecording() {
     setIsRecording(true);
   } catch (error) {
     console.error(error);
-    alert("Não foi possível aceder ao microfone");
+    addToast("Não foi possível aceder ao microfone", true);
   }
 }
 
@@ -1028,7 +1033,7 @@ async function stopRecording(phone) {
       });
 
       if (audioBlob.size < 5000) {
-        alert("Áudio muito curto. Grave por mais tempo.");
+        addToast("Áudio muito curto. Grave por mais tempo.", true);
         setIsRecording(false);
         return;
       }
@@ -1049,12 +1054,12 @@ const audioFile = new File([audioBlob], "audio.webm", {
       const data = await response.json();
 
       if (!response.ok) {
-        alert(data.error || "Erro ao enviar áudio");
+        addToast(data.error || "Erro ao enviar áudio", true);
         setIsRecording(false);
         return;
       }
 
-      alert("Áudio enviado");
+      addToast("Áudio enviado");
       setIsRecording(false);
       audioChunksRef.current = [];
 
@@ -1069,7 +1074,7 @@ const audioFile = new File([audioBlob], "audio.webm", {
   } catch (error) {
     console.error(error);
     setIsRecording(false);
-    alert("Erro ao gravar áudio");
+    addToast("Erro ao gravar áudio", true);
   }
 }
 
@@ -1095,15 +1100,15 @@ async function handleFileUpload(event, phone) {
       : { error: await response.text() };
 
     if (!response.ok) {
-      alert(data.error || "Não foi possível enviar o ficheiro");
+      addToast(data.error || "Não foi possível enviar o ficheiro", true);
       return;
     }
 
     event.target.value = "";
-    alert("Ficheiro enviado");
+    addToast("Ficheiro enviado");
   } catch (error) {
     console.error(error);
-    alert("Não foi possível enviar o ficheiro");
+    addToast("Não foi possível enviar o ficheiro", true);
   }
 }
 
@@ -1452,13 +1457,13 @@ function Appointments({ appointments, onEdit }) {
 
 function ToastArea({ toasts }) {
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-3">
+    <div role="status" aria-live="polite" className="fixed top-4 right-4 z-50 space-y-3 max-w-[min(360px,calc(100vw-2rem))]">
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="entra-lado bg-[var(--card)] border border-zinc-700 rounded-2xl px-5 py-4 shadow-2xl"
+          className={`entra-lado bg-[var(--card)] border ${toast.erro ? "border-red-500" : "border-zinc-700"} rounded-2xl px-5 py-4 shadow-2xl`}
         >
-          <p className="font-bold text-sm">Aviso</p>
+          <p className="font-bold text-sm">{toast.erro ? "Não deu" : "Feito"}</p>
           <p className="text-zinc-300 text-sm">{toast.message}</p>
         </div>
       ))}

@@ -85,3 +85,10 @@ console.log("OK whatsapp");
 assert.equal(slotsFor(loja, "2030-01-08", [{ confirmed: true, appointment_date: "2030-01-08 22:15" }]).at(-1).hora, "22:15");
 assert.equal(slotsFor(loja, "2029-12-31", [{ confirmed: true, appointment_date: "2029-12-31 10:00" }]).length, 1);
 console.log("OK hora livre");
+
+const { dentroDaJanela } = await import("./businesses.js");
+const agora = Date.parse("2030-01-02T12:00:00Z");
+assert.equal(dentroDaJanela("2030-01-01T13:00:00Z", agora), true);
+assert.equal(dentroDaJanela("2030-01-01T11:00:00Z", agora), false);
+assert.equal(dentroDaJanela(undefined, agora), false);
+console.log("OK 24 horas");

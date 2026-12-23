@@ -12,7 +12,7 @@ import OpenAI from "openai";
 import cors from "cors";
 import http from "http";
 import { AsyncLocalStorage } from "async_hooks";
-import { businesses, businessFor, replyPrompt, polir, problemaNaMarcacao, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen } from "./businesses.js";
+import { businesses, businessFor, replyPrompt, polir, problemaNaMarcacao, mergeSettings, slotsFor, nextFreeSlots, cleanSettings, normalizeWhen, dentroDaJanela } from "./businesses.js";
 import { understandMedia } from "./media.js";
 import { Server } from "socket.io";
 import { createClient } from "@supabase/supabase-js";
@@ -507,6 +507,23 @@ async function saveMessage(phone, role, content, extra = {}) {
   });
 
   return data;
+}
+
+const JANELA_FECHADA =
+  "Este cliente não escreve há mais de 24 horas e a Meta não entrega a mensagem. Espera que ele escreva ou liga-lhe.";
+
+async function janelaAberta(phone) {
+  const { data, error } = await supabase
+    .from("conversations")
+    .select("created_at")
+    .eq("company_id", companyId())
+    .eq("phone", phone)
+    .eq("role", "user")
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (error) throw error;
+  return dentroDaJanela(data?.[0]?.created_at);
 }
 
 async function getHistory(phone) {
@@ -1651,6 +1668,8 @@ app.post("/api/send-message", requireLead, async (req, res) => {
       });
     }
 
+    if (!(await janelaAberta(phone))) return res.status(409).json({ error: JANELA_FECHADA });
+
     await sendWhatsAppMessage(phone, message);
     await saveMessage(phone, "assistant", message);
 
@@ -1702,6 +1721,8 @@ app.post(
           error: "Telefone e arquivo obrigatórios"
         });
       }
+
+      if (!(await janelaAberta(phone))) return res.status(409).json({ error: JANELA_FECHADA });
 
 let finalPath = file.path;
 let finalMime = file.mimetype;
@@ -1859,6 +1880,8 @@ app.post("/api/follow-up", requireLead, async (req, res) => {
 
     const message =
       "Olá 😊 Queria só saber se ainda posso ajudar com a tua marcação.";
+
+    if (!(await janelaAberta(phone))) return res.status(409).json({ error: JANELA_FECHADA });
 
     await sendWhatsAppMessage(phone, message);
     await saveMessage(phone, "assistant", message);

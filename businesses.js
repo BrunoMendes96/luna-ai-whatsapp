@@ -156,6 +156,10 @@ export function nextFreeSlots(business, appointments, from = new Date()) {
   return lines;
 }
 
+// A Meta só entrega texto livre ou anexos até 24 h depois da última mensagem do cliente.
+export const dentroDaJanela = (ultima, agora = Date.now()) =>
+  Boolean(ultima) && agora - new Date(ultima).getTime() < 24 * 60 * 60 * 1000;
+
 export function cleanSettings(body = {}) {
   const { morada = "", horario = {}, precos = [], fechados = [] } = body;
   const dias = [...new Set(horario.dias)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort();
