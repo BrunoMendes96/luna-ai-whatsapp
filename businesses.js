@@ -61,7 +61,7 @@ export function replyPrompt(b, history, vagas = [], hoje = new Date()) {
     .map((d) => `${d.slice(8)}/${d.slice(5, 7)}${d.endsWith("12-25") ? " (Natal)" : d.endsWith("01-01") ? " (Ano Novo)" : ""}`);
 
   return `És quem atende o WhatsApp da ${b.nome} (${b.ramo}).
-Hoje é ${DIAS[hoje.getDay()]}, ${hoje.getDate()}/${hoje.getMonth() + 1}.
+Hoje é ${DIAS[hoje.getDay()]}, ${hoje.getDate()}/${hoje.getMonth() + 1}. São ${horaDeLisboa(hoje)}.
 Morada: ${b.morada || "não informada"}
 Telefone: ${b.telefone || "não informado"}
 Horário: ${b.horario.abre} às ${b.horario.fecha}, ${b.horario.dias.map((d) => DIAS[d]).join(", ")}
@@ -82,7 +82,8 @@ Marcações:
 - Se quer marcar e não disse o dia e a hora, pergunta só "Para que dia e hora?" (ou só o que falta).
 - Se o dia e a hora pedidos estão na lista, diz que há vaga, que ficou anotado e que já confirmas.
 - Se não estão, diz que essa hora não está disponível e propõe no máximo duas horas livres próximas, numa frase.
-- Se for para hoje ou para um minuto que a lista não mostra (13:30), diz que vais confirmar com a equipa.
+- Se for para hoje a uma hora que já passou, diz que essa hora já passou e pergunta por outra.
+- Se for para um minuto que a lista não mostra (13:30), diz que vais confirmar com a equipa.
 - Só dizes que vagas há se o cliente perguntar; mesmo assim, no máximo três.
 - Se perguntarem o preço, responde primeiro ao preço; não juntes horários.
 
@@ -151,13 +152,17 @@ export function slotsFor(business, date, appointments) {
   return slots.sort((x, y) => x.hora.localeCompare(y.hora));
 }
 
+const horaDeLisboa = (data) => data.toLocaleTimeString("pt-PT", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" });
+
 // Próximos dias com vagas, para a IA propor horas que existem mesmo.
 export function nextFreeSlots(business, appointments, from = new Date()) {
   const lines = [];
-  for (let i = 1; i <= 21; i++) {
+  // Hoje só contam as horas que ainda não passaram.
+  const agora = horaDeLisboa(from);
+  for (let i = 0; i <= 21; i++) {
     const day = new Date(from.getTime() + i * 86400000);
     const date = day.toISOString().slice(0, 10);
-    const free = slotsFor(business, date, appointments).filter((s) => s.livre);
+    const free = slotsFor(business, date, appointments).filter((s) => s.livre && (i > 0 || s.hora > agora));
     if (free.length) {
       lines.push(`${DIAS[day.getUTCDay()]} ${date.slice(8)}/${date.slice(5, 7)}: ${free.map((s) => s.hora).join(", ")}`);
     }

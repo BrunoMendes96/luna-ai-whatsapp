@@ -129,4 +129,7 @@ execFileSync(ffmpegBin, ["-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=
 await paraMp3(gravado, `${gravado}.mp3`, "mp4");
 assert.equal(fs.readFileSync(`${gravado}.mp3`).subarray(0, 3).toString(), "ID3");
 for (const f of [gravado, `${gravado}.mp3`]) fs.rmSync(f, { force: true });
+const { nextFreeSlots: vagasDe } = await import("./businesses.js");
+const linhasHoje = vagasDe({ horario: { dias: [0, 1, 2, 3, 4, 5, 6], abre: "09:00", fecha: "19:00", duracao: 30 } }, [], new Date("2030-01-08T15:20:00Z"));
+assert.ok(!linhasHoje[0].includes("11:00"), "hora passada não é vaga");
 console.log("OK áudio");

@@ -97,6 +97,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
 
   const fechar = useRef(null);
   const [nova, setNova] = useState(null);
+  const tabela = useApi(api, `${baseUrl}/api/settings`).data?.precos || [];
   const campo = (nome) => (e) => setNova({ ...nova, [nome]: e.target.value });
   const marcar = (hora = "") => setNova({ hora, customer_name: "", service: "", duration: "30", price: "" });
   async function guardarNova(e) {
@@ -154,7 +155,16 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
         <form onSubmit={guardarNova} className="mb-3 rounded-2xl border border-white/10 bg-[var(--card2)] p-3 grid grid-cols-2 gap-2 text-sm text-zinc-400 [&>label]:min-w-0">
           <p className="col-span-2 font-bold text-white">Nova marcação neste dia</p>
           <label className="col-span-2">Nome<input autoFocus required maxLength={100} className={field} value={nova.customer_name} onChange={campo("customer_name")} /></label>
-          <label className="col-span-2">Serviço<input required maxLength={100} className={field} value={nova.service} onChange={campo("service")} /></label>
+          <label className="col-span-2">Serviço{tabela.length ? (
+            <select required className={`${field} h-11`} value={nova.service}
+              onChange={(e) => {
+                const preco = tabela.find(([n]) => n === e.target.value)?.[1];
+                setNova({ ...nova, service: e.target.value, price: preco === undefined ? "" : comVirgula(preco) });
+              }}>
+              <option value="">Escolhe o serviço</option>
+              {tabela.map(([n, v]) => <option key={n} value={n}>{n} ({euros(v)})</option>)}
+            </select>
+          ) : <input required maxLength={100} className={field} value={nova.service} onChange={campo("service")} />}</label>
           <label>Hora<input type="time" required className={`${field} h-11`} value={nova.hora} onChange={campo("hora")} /></label>
           <label>Duração<select className={`${field} h-11`} value={nova.duration} onChange={campo("duration")}>{[15, 30, 45, 60, 90, 120, 180, 240].map((m) => <option key={m} value={m}>{tempo(m)}</option>)}</select></label>
           <label className="col-span-2">Valor em euros (opcional)<input inputMode="decimal" pattern={PRECO} className={field} value={nova.price} onChange={campo("price")} /></label>
@@ -491,7 +501,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const [servico, setServico] = useState(pedido.servico || "");
   const [detalhe, setDetalhe] = useState(pedido.zona || "");
   const [duracao, setDuracao] = useState("");
-  const [price, setPrice] = useState("");
+  const [price, setPrice] = useState(null); // null: segue o preço da lista
   const [error, setError] = useState("");
 
   const precos = settings.data?.precos || [];
@@ -500,7 +510,13 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const parecido = precos.find(([n]) => pedido.zona && n.toLowerCase().includes(pedido.zona))?.[0];
   // Sem zona, serve o único preço que tenha o nome do serviço pedido.
   const doServico = pedido.servico ? precos.filter(([n]) => n.toLowerCase().includes(pedido.servico.toLowerCase())) : [];
-  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : parecido || (doServico.length === 1 ? doServico[0][0] : "");
+  // Senão, o último serviço da lista que foi dito na conversa (o nome mais comprido ganha).
+  const falado = [...(conversation.history || [])].reverse()
+    .map((m) => precos.map(([n]) => n).filter((n) => String(m.content || "").toLowerCase().includes(n.toLowerCase())).sort((a, b) => b.length - a.length)[0])
+    .find(Boolean);
+  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : parecido || (doServico.length === 1 ? doServico[0][0] : falado || "");
+  const tabelado = precos.find(([n]) => n === escolhido)?.[1];
+  const valor = price === null ? (tabelado === undefined ? "" : comVirgula(tabelado)) : price;
   const demora = duracao === "" ? settings.data?.horario.duracao || 60 : Number(duracao);
   const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
@@ -515,7 +531,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         service: escolhido.toLowerCase().includes(detalhe.trim().toLowerCase()) ? escolhido : `${escolhido} ${detalhe.trim()}`,
         appointment_date: `${date} ${hora}`,
         duration: demora,
-        price
+        price: valor
       })
     });
     const body = await response.json();
@@ -556,7 +572,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         {ocupadas.length > 0 && <p className="text-xs text-zinc-400">Já ocupado neste dia: {ocupadas.join(", ")}</p>}
         <Duracao value={demora} onChange={(v) => setDuracao(String(v))} />
         <label className="text-sm text-zinc-400 block">Valor (€)
-          <input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={price} onChange={(e) => setPrice(e.target.value)} required />
+          <input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={valor} onChange={(e) => setPrice(e.target.value)} required />
         </label>
         {(error || settings.error || agenda.error) && <p role="alert" className="text-red-300 text-sm">{error || settings.error || agenda.error}</p>}
         <div className="rodape flex justify-end gap-2">
