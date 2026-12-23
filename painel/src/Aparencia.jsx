@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const FUNDOS = {
   "Castanho escuro": ["#14110f", "#1d1916", "#27221d"],
@@ -17,6 +17,17 @@ const CORES = {
   Branco: ["245 245 245", "255 255 255", "17 17 17"],
   Preto: ["17 17 17", "17 17 17", "255 255 255"]
 };
+// Só combinações que se leem bem: fundo + cor de destaque.
+const COMBINACOES = [
+  ["Café", "Castanho escuro", "Castanho"],
+  ["Meia-noite", "Azul escuro", "Roxo"],
+  ["Oceano", "Azul escuro", "Azul-petróleo"],
+  ["Rosa noite", "Cinzento", "Rosa"],
+  ["Floresta", "Preto", "Verde"],
+  ["Claro café", "Branco", "Castanho"],
+  ["Claro rosa", "Branco", "Rosa"],
+  ["Preto e branco", "Branco", "Preto"]
+];
 
 const ler = () => {
   try {
@@ -25,16 +36,6 @@ const ler = () => {
     return {};
   }
 };
-
-// Letras e fundo nunca da mesma cor: escolher um ajusta o outro.
-function combinar(escolha, patch) {
-  const nova = { ...escolha, ...patch };
-  if (patch.cor === "Preto") nova.fundo = "Branco";
-  else if (patch.cor === "Branco" && nova.fundo === "Branco") nova.fundo = "Preto";
-  else if (patch.fundo === "Branco" && nova.cor === "Branco") nova.cor = "Preto";
-  else if (patch.fundo && patch.fundo !== "Branco" && nova.cor === "Preto") nova.cor = "Branco";
-  return nova;
-}
 
 const escurecer = (rgb) => rgb?.split(" ").map((v) => Math.round(v * 0.85)).join(" ");
 
@@ -54,19 +55,30 @@ aplicar(ler());
 export default function Aparencia() {
   const [aberto, setAberto] = useState(false);
   const [escolha, setEscolha] = useState(ler);
+  const caixa = useRef(null);
 
-  function mudar(patch) {
-    const nova = patch ? combinar(escolha, patch) : {};
+  // Fecha ao tocar fora ou com a tecla Esc.
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e) => !caixa.current.contains(e.target) && setAberto(false);
+    const esc = (e) => e.key === "Escape" && setAberto(false);
+    document.addEventListener("pointerdown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberto]);
+
+  function mudar(nova) {
     setEscolha(nova);
     localStorage.setItem("aparencia", JSON.stringify(nova));
     aplicar(nova);
+    setAberto(false);
   }
 
-  const botao = (ativo) => `flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${ativo ? "border-purple-500 bg-purple-500/20 font-bold" : "border-white/10"}`;
-  const bola = (fundo) => <span aria-hidden="true" className="w-4 h-4 rounded-full border border-white/30" style={{ background: fundo }} />;
-
   return (
-    <div className="relative">
+    <div className="relative" ref={caixa}>
       <button type="button" aria-expanded={aberto} onClick={() => setAberto(!aberto)} className="flex items-center gap-2 border border-white/10 px-4 py-2 rounded-xl text-sm">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="3" />
@@ -75,24 +87,19 @@ export default function Aparencia() {
         Cores
       </button>
       {aberto && (
-        <div className="absolute left-0 lg:left-auto lg:right-0 mt-2 z-50 w-[300px] bg-[var(--card2)] border border-white/10 rounded-2xl p-4 shadow-xl">
-          <p className="text-sm font-bold mb-2">Cor do fundo</p>
-          <div className="grid grid-cols-2 gap-2 mb-4">
-            {Object.entries(FUNDOS).map(([nome, [cor]]) => (
-              <button key={nome} type="button" aria-pressed={escolha.fundo === nome} className={botao(escolha.fundo === nome)} onClick={() => mudar({ fundo: nome })}>
-                {bola(cor)}{nome}
+        <div className="fixed inset-x-3 top-20 md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-2 md:w-[320px] z-50 bg-[var(--card2)] border border-white/10 rounded-2xl p-3 shadow-xl grid grid-cols-2 gap-2">
+          {COMBINACOES.map(([nome, fundo, cor]) => {
+            const ativa = (escolha.fundo || "Castanho escuro") === fundo && (escolha.cor || "Castanho") === cor;
+            return (
+              <button key={nome} type="button" aria-pressed={ativa} onClick={() => mudar({ fundo, cor })}
+                className={`flex items-center gap-2 rounded-xl border px-2 py-2 text-sm text-left ${ativa ? "border-purple-500 bg-purple-500/20 font-bold" : "border-white/10"}`}>
+                <span aria-hidden="true" className="shrink-0 w-7 h-7 rounded-full border border-white/30 grid place-items-center" style={{ background: FUNDOS[fundo][0] }}>
+                  <span className="w-3.5 h-3.5 rounded-full" style={{ background: `rgb(${CORES[cor][fundo === "Branco" ? 0 : 1]})` }} />
+                </span>
+                {nome}
               </button>
-            ))}
-          </div>
-          <p className="text-sm font-bold mb-2">Cor das letras e botões</p>
-          <div className="grid grid-cols-2 gap-2 mb-4">
-            {Object.entries(CORES).map(([nome, [, clara]]) => (
-              <button key={nome} type="button" aria-pressed={escolha.cor === nome} className={botao(escolha.cor === nome)} onClick={() => mudar({ cor: nome })}>
-                {bola(`rgb(${clara})`)}{nome}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="text-sm text-zinc-400 underline" onClick={() => mudar()}>Voltar às cores originais</button>
+            );
+          })}
         </div>
       )}
     </div>

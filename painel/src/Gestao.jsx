@@ -10,16 +10,23 @@ const euros = (v) => Number(v).toLocaleString("pt-PT", { style: "currency", curr
 const comVirgula = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ","));
 const PRECO = "\\d+([.,]\\d{1,2})?";
 
-// Duração escrita à mão: qualquer combinação de horas e minutos.
+// Listas em vez de caixas de números: no telemóvel não há zeros para apagar.
+// O valor que já existe entra sempre na lista, mesmo que não seja um dos normais.
+const opcoes = (lista, atual) => [...new Set([...lista, atual])].sort((a, b) => a - b);
+const ate = (fim, passo = 1) => Array.from({ length: fim / passo + 1 }, (_, i) => i * passo);
+
 function Duracao({ value, onChange }) {
   const h = Math.floor(value / 60);
   const m = value % 60;
-  const num = (e) => Math.max(0, Math.floor(Number(e.target.value)) || 0);
   return (
     <fieldset className="grid grid-cols-2 gap-2 mb-2 text-zinc-400">
       <legend className="text-sm">Duração</legend>
-      <label className="flex items-center gap-2"><input type="number" min="0" max="12" className={field} value={h} onChange={(e) => onChange(num(e) * 60 + m)} />h</label>
-      <label className="flex items-center gap-2"><input type="number" min="0" max="59" className={field} value={m} onChange={(e) => onChange(h * 60 + Math.min(59, num(e)))} />min</label>
+      <select aria-label="Horas" className={field} value={h} onChange={(e) => onChange(Number(e.target.value) * 60 + m)}>
+        {opcoes(ate(12), h).map((n) => <option key={n} value={n}>{n} h</option>)}
+      </select>
+      <select aria-label="Minutos" className={field} value={m} onChange={(e) => onChange(h * 60 + Number(e.target.value))}>
+        {opcoes(ate(55, 5), m).map((n) => <option key={n} value={n}>{n} min</option>)}
+      </select>
     </fieldset>
   );
 }
@@ -171,7 +178,9 @@ export function Definicoes({ api, baseUrl, onSaved }) {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
           <label>Abre<input type="time" className={`${field} h-11`} value={form.horario.abre} onChange={(e) => horario({ abre: e.target.value })} /></label>
           <label>Fecha<input type="time" className={`${field} h-11`} value={form.horario.fecha} onChange={(e) => horario({ fecha: e.target.value })} /></label>
-          <label className="col-span-2 sm:col-span-1">Duração normal (min)<input type="number" min="15" max="240" className={`${field} h-11`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })} /></label>
+          <label className="col-span-2 sm:col-span-1">Duração normal<select className={`${field} h-11`} value={form.horario.duracao} onChange={(e) => horario({ duracao: Number(e.target.value) })}>
+            {opcoes(ate(240, 15).slice(1), form.horario.duracao).map((n) => <option key={n} value={n}>{tempo(n)}</option>)}
+          </select></label>
         </div>
         <p className="text-xs text-zinc-400 mt-1 mb-3">Duração normal: quanto demora um serviço. A agenda divide o dia em horários deste tamanho.</p>
         <label className="text-sm text-zinc-400 block mb-4">
