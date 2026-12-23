@@ -522,7 +522,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         </select>
         )}
         <label className="text-sm text-zinc-400 block">Zona ou detalhe
-          <input className={field} value={detalhe} maxLength={60} placeholder="ex.: zona do corpo, cor" onChange={(e) => setDetalhe(e.target.value)} />
+          <input className={field} value={detalhe} maxLength={60} placeholder="opcional" onChange={(e) => setDetalhe(e.target.value)} />
         </label>
         <label className="text-sm text-zinc-400 block">Dia
           <input type="date" min={today()} className={field} value={date} onChange={(e) => { setDate(e.target.value); setHora(""); }} required />
@@ -536,7 +536,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
           <input inputMode="decimal" pattern={PRECO} title="Exemplo: 15 ou 15,50" className={field} value={price} onChange={(e) => setPrice(e.target.value)} required />
         </label>
         {(error || settings.error || agenda.error) && <p role="alert" className="text-red-300 text-sm">{error || settings.error || agenda.error}</p>}
-        <div className="flex justify-end gap-2">
+        <div className="rodape flex justify-end gap-2">
           <button type="button" className="text-zinc-400 text-sm px-3" onClick={onClose}>Cancelar</button>
           <button className={primary} disabled={!hora || !escolhido.trim()}>Confirmar marcação</button>
         </div>

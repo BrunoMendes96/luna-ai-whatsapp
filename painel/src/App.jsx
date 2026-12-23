@@ -1663,6 +1663,11 @@ function Apresentacao() {
       <h1 className="titulo text-4xl md:text-5xl font-black leading-tight text-balance">Tu trabalhas. A Luna responde no WhatsApp.</h1>
       <p className="mt-4 text-base md:text-lg text-zinc-400 max-w-xl">A assistente para barbearias, estúdios de tatuagem, salões e clínicas de estética: responde aos clientes, anota o dia e a hora que pedem e tu confirmas com um toque.</p>
 
+      <p className="mt-5 text-base"><strong className="text-2xl">49 € por mês</strong> <span className="text-zinc-400">por empresa · 39,99 € nos primeiros 3 meses</span></p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
+        <p className="text-sm text-zinc-400">ou <a className="underline" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · <a className="underline" href="tel:+351926640029">926 640 029</a></p>
+      </div>
       <div className="mt-6 grid gap-5 md:grid-cols-2 md:items-center">
         <figure className="telefone">
           <figcaption className="text-xs text-zinc-400 mb-1">Toca no teu ramo e vê um exemplo</figcaption>
@@ -1687,12 +1692,8 @@ function Apresentacao() {
           ))}
         </ul>
       </div>
-      <p className="mt-5 text-base"><strong className="text-2xl">49 € por mês</strong> <span className="text-zinc-400">por empresa · 39,99 € nos primeiros 3 meses</span></p>
-      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
-        <p className="text-sm text-zinc-400">ou <a className="underline" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · 926 640 029</p>
-      </div>
       <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial.</p>
+      <p className="mt-2 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">O teu número:</strong> o número que ligares à Luna deixa de funcionar na aplicação WhatsApp do telemóvel e as conversas passam a aparecer no painel.</p>
     </main>
   );
 }
