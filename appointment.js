@@ -64,6 +64,17 @@ function paraHora(achado, texto) {
 
 const ZONAS = { nariz: "no nariz", septo: "no septo", "língua": "na língua", orelha: "na orelha", "lábio": "no lábio", umbigo: "no umbigo", sobrancelha: "na sobrancelha", mamilo: "no mamilo" };
 
+function acharServico(message) {
+  let service = "";
+  if (/piercing|(?<![a-zà-ú])fur(?:ar|o)(?![a-zà-ú])/.test(message)) service = "Piercing";
+  if (message.includes("tattoo") || message.includes("tatuagem")) service = "Tattoo";
+  if (message.includes("estética") || message.includes("estetica")) service = "Estética";
+  if (/unhas?|verniz|manicure/.test(message)) service = "Unhas";
+  if (message.includes("sobrancelha")) service = "Sobrancelhas";
+  if (message.includes("pestana")) service = "Pestanas";
+  return service;
+}
+
 // Junta o dia e a hora ditos em mensagens diferentes, desde a última marcação confirmada.
 export function pedidoDeMarcacao(history) {
   const desde = history.findLastIndex((m) => m.role === "assistant" && m.content?.startsWith("Marcação confirmada"));
@@ -87,6 +98,8 @@ export function pedidoDeMarcacao(history) {
   // A parte do corpo mais recente, para a marcação dizer "Piercing no nariz" e não só "Piercing".
   const zona = [...contexto.matchAll(new RegExp(`(?<![a-zà-ú])(${Object.keys(ZONAS).join("|")})`, "g"))].pop();
   if (zona) pedido.zona = ZONAS[zona[1]];
+  const servico = acharServico(contexto);
+  if (servico) pedido.servico = servico;
 
   return pedido;
 }
@@ -98,14 +111,7 @@ export function detectAppointment(text) {
 
   if (!dateMatch || !hourMatch) return null;
 
-  let service = "Serviço não informado";
-
-  if (message.includes("piercing")) service = "Piercing";
-  if (message.includes("tattoo") || message.includes("tatuagem")) service = "Tattoo";
-  if (message.includes("estética") || message.includes("estetica")) service = "Estética";
-  if (/unhas?|verniz|manicure/.test(message)) service = "Unhas";
-  if (message.includes("sobrancelha")) service = "Sobrancelhas";
-  if (message.includes("pestana")) service = "Pestanas";
+  const service = acharServico(message) || "Serviço não informado";
 
   return {
     service,

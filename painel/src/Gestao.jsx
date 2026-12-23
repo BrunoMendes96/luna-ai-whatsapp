@@ -327,13 +327,16 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   const [date, setDate] = useState(() => (pedido.data >= today() ? pedido.data : today()));
   const agenda = useApi(api, `${baseUrl}/api/agenda?date=${date}`);
   const [hora, setHora] = useState(() => (pedido.data && pedido.data < today() ? "" : pedido.hora || ""));
-  const [servico, setServico] = useState("");
+  const [servico, setServico] = useState(pedido.servico || "");
   const [detalhe, setDetalhe] = useState(pedido.zona || "");
   const [duracao, setDuracao] = useState("");
   const [price, setPrice] = useState("");
   const [error, setError] = useState("");
 
   const precos = settings.data?.precos || [];
+  // Sem lista de preços escreve-se o serviço; com lista, o valor do select tem de ser um dos nomes.
+  const semLista = settings.data && !precos.length;
+  const escolhido = semLista || precos.some(([n]) => n === servico) ? servico : "";
   const demora = duracao === "" ? settings.data?.horario.duracao || 60 : Number(duracao);
   const ocupadas = agenda.data?.filter((s) => !s.livre).map((s) => s.hora) || [];
 
@@ -345,7 +348,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
       body: JSON.stringify({
         customer_name: conversation.customer_name || conversation.profile_name || "Cliente",
         phone: conversation.phone,
-        service: servico.toLowerCase().includes(detalhe.trim().toLowerCase()) ? servico : `${servico} ${detalhe.trim()}`,
+        service: escolhido.toLowerCase().includes(detalhe.trim().toLowerCase()) ? escolhido : `${escolhido} ${detalhe.trim()}`,
         appointment_date: `${date} ${hora}`,
         duration: demora,
         price
@@ -360,7 +363,13 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Confirmar marcação">
       <form onSubmit={confirm} className={`${card} w-full max-w-sm space-y-3`}>
         <h2 className="font-bold text-lg">Confirmar marcação</h2>
-        <select aria-label="Serviço" className={field} value={servico} required autoFocus
+        {pedido.servico && <p className="text-sm">O cliente pediu: <strong>{pedido.servico} {pedido.zona}</strong></p>}
+        {semLista ? (
+          <label className="text-sm text-zinc-400 block">Serviço
+            <input className={field} value={servico} required maxLength={60} onChange={(e) => setServico(e.target.value)} />
+          </label>
+        ) : (
+        <select aria-label="Serviço" className={field} value={escolhido} required autoFocus
           onChange={(e) => {
             setServico(e.target.value);
             const v = precos.find(([n]) => n === e.target.value)?.[1];
@@ -369,6 +378,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
           <option value="">Escolhe o serviço</option>
           {precos.map(([n, v]) => <option key={n} value={n}>{n} ({euros(v)})</option>)}
         </select>
+        )}
         <label className="text-sm text-zinc-400 block">Zona ou detalhe
           <input className={field} value={detalhe} maxLength={60} placeholder="ex.: no nariz" onChange={(e) => setDetalhe(e.target.value)} />
         </label>
@@ -384,7 +394,7 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
         {(error || settings.error || agenda.error) && <p role="alert" className="text-red-300 text-sm">{error || settings.error || agenda.error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" className="text-zinc-400 text-sm px-3" onClick={onClose}>Cancelar</button>
-          <button className={primary} disabled={!hora || !servico}>Confirmar marcação</button>
+          <button className={primary} disabled={!hora || !escolhido.trim()}>Confirmar marcação</button>
         </div>
       </form>
     </div>

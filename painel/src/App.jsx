@@ -976,6 +976,10 @@ function Column({
                         </div>
                       )}
 
+                      {conversation.pedido?.servico && !["Fechado", "Perdido"].includes(status) && (
+                        <p className="text-xs font-bold mb-2">Quer: {conversation.pedido.servico} {conversation.pedido.zona}</p>
+                      )}
+
                       {status === "Aguardando Confirmação" && (
                         <button
                           onClick={(e) => {
