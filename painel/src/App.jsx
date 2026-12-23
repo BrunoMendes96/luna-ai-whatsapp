@@ -1054,7 +1054,6 @@ function LeadPanel({
   onlineUsers,
   agents,
   onlineAgents,
-  updateStatus,
   toggleIA,
   updateDetails,
   updateTags,
@@ -1278,9 +1277,9 @@ async function handleFileUpload(event, phone) {
         )}
 
         <details key={conversation.phone} className="shrink-0 bg-[var(--bg)] border border-white/10 rounded-xl">
-          <summary className="cursor-pointer px-3 py-2.5 text-xs font-bold">Estado e dados do contacto</summary>
+          <summary className="cursor-pointer px-3 py-2.5 text-xs font-bold">Dados do contacto</summary>
           <div className="max-h-[45vh] overflow-y-auto px-3 pb-1">
-        <div className={`grid ${admin ? "grid-cols-3" : "grid-cols-2"} gap-2 mb-3`}>
+        <div className={`grid ${admin && agents.length > 1 ? "grid-cols-3" : "grid-cols-2"} gap-2 mb-3`}>
           <button
             onClick={() => followUp(conversation.phone)}
             className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
@@ -1295,7 +1294,7 @@ async function handleFileUpload(event, phone) {
             Sugerir resposta
           </button>
 
-          {admin && (
+          {admin && agents.length > 1 && (
             <button
               onClick={() => autoAssignAgent(conversation.phone)}
               className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
@@ -1304,22 +1303,7 @@ async function handleFileUpload(event, phone) {
             </button>
           )}
         </div>
-        <div className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3">
-          <p className="text-xs text-zinc-400 mb-2">Estado</p>
-          <select
-            className="w-full bg-[var(--card)] border border-white/10 rounded-xl p-3 text-xs"
-            value={conversation.status || "Novo Lead"}
-            onChange={(e) => updateStatus(conversation.phone, e.target.value)}
-          >
-            {STATUS_OPTIONS.map((item) => (
-              <option key={item} value={item}>
-                {statusLabel(item)}
-              </option>
-            ))}
-          </select>
-
-        </div>
-
+        {agents.length > 1 && (
         <div className="bg-[var(--bg)] border border-white/10 rounded-2xl p-3 mb-3">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs text-zinc-400">Atendente responsável</p>
@@ -1353,6 +1337,7 @@ async function handleFileUpload(event, phone) {
             Atual: {conversation.assigned_to || "Admin"}
           </p>
         </div>
+        )}
 
         {conversation.summary && (
           <div className="bg-purple-500/10 border border-purple-500/20 rounded-2xl p-3 mb-3">
