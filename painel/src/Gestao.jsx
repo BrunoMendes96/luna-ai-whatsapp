@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const card = "entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4";
@@ -95,6 +95,14 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
   const [ate, setAte] = useState("");
   const [aviso, setAviso] = useState("");
 
+  const fechar = useRef(null);
+  function escolher(inicio, final) {
+    setDe(inicio);
+    setAte(final);
+    fechar.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    fechar.current?.focus({ preventScroll: true });
+  }
+
   async function enviar(url, body, method) {
     setAviso("");
     try {
@@ -110,12 +118,15 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
 
   return (
     <section className={card}>
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <h2 className="font-bold first-letter:uppercase">{new Date(`${date}T12:00:00`).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}</h2>
-        <input type="date" aria-label="Escolher outro dia" className={`${field} !w-auto h-11`} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <div className="flex gap-1 items-center">
+          <button type="button" aria-label="Semana anterior" className="shrink-0 w-10 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, -7))}>‹</button>
+          <input type="date" aria-label="Escolher outro dia" className={`${field} !w-36 h-11`} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <button type="button" aria-label="Semana seguinte" className="shrink-0 w-10 h-11 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, 7))}>›</button>
+        </div>
       </div>
       <div className="flex items-stretch gap-1 sm:gap-1.5 mb-4">
-        <button type="button" aria-label="Semana anterior" className="shrink-0 w-9 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, -7))}>‹</button>
         {Array.from({ length: 7 }, (_, n) => outroDia(date, n - ((new Date(`${date}T12:00:00`).getDay() + 6) % 7))).map((dia) => {
           const d = new Date(`${dia}T12:00:00`);
           const quantas = appointments.filter((a) => a.phone !== "bloqueio" && String(a.appointment_date).startsWith(dia)).length;
@@ -128,7 +139,6 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             </button>
           );
         })}
-        <button type="button" aria-label="Semana seguinte" className="shrink-0 w-9 rounded-xl border border-white/10" onClick={() => setDate(outroDia(date, 7))}>›</button>
       </div>
       {error && <p role="alert" className="text-red-300 text-sm">{error}</p>}
       {data && data.length === 0 && <p className="text-zinc-400 text-sm">Fechado neste dia.</p>}
@@ -136,7 +146,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
         {linhas(data || []).map((l) => {
           if (l.livre) return (
             <li key={l.de}>
-              <button type="button" className="livre" disabled={!admin} onClick={() => { setDe(l.de); setAte(l.ate); }}>
+              <button type="button" className="livre" disabled={!admin} onClick={() => escolher(l.de, horas(Math.min(minutos(l.de) + 60, minutos(l.ate))))}>
                 <span className="font-bold tabular-nums">{l.de} – {l.ate}</span>
                 <span>Livre</span>
               </button>
@@ -164,13 +174,13 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
           <p className="text-sm font-bold">Vais almoçar ou sair mais cedo?</p>
           <p className="text-xs text-zinc-400 mb-2">Fecha essas horas neste dia. A IA deixa de as dar aos clientes.</p>
           <div className="flex flex-wrap gap-2 mb-2">
-            <button type="button" className="hora text-sm" onClick={() => { setDe("13:00"); setAte("14:00"); }}>Almoço 13h–14h</button>
-            <button type="button" className="hora text-sm" onClick={() => { setDe("17:00"); setAte(fim(data)); }}>Sair às 17h</button>
+            <button type="button" className="hora text-sm" onClick={() => escolher("13:00", "14:00")}>Almoço 13h–14h</button>
+            <button type="button" className="hora text-sm" onClick={() => escolher("17:00", fim(data))}>Sair às 17h</button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end text-sm text-zinc-400 [&>label]:min-w-0">
             <label>Das<input type="time" required className={`${field} h-11`} value={de} onChange={(e) => setDe(e.target.value)} /></label>
             <label>Até<input type="time" required className={`${field} h-11`} value={ate} onChange={(e) => setAte(e.target.value)} /></label>
-            <button className={`${primary} h-11 col-span-2 sm:col-span-1`}>Fechar horas</button>
+            <button ref={fechar} className={`${primary} h-11 col-span-2 sm:col-span-1`}>{de && ate ? `Fechar das ${de} às ${ate}` : "Fechar horas"}</button>
           </div>
           {aviso && <p role="alert" className="text-red-300 text-sm mt-2">{aviso}</p>}
         </form>
@@ -335,10 +345,11 @@ export function Experimentar({ api, baseUrl }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function send(e) {
+  async function send(e, pronta) {
     e.preventDefault();
-    if (!text.trim() || busy) return;
-    const next = [...history, { role: "user", content: text.trim() }];
+    const pergunta = (pronta || text).trim();
+    if (!pergunta || busy) return;
+    const next = [...history, { role: "user", content: pergunta }];
     setBusy(true);
     setError("");
     try {
@@ -357,7 +368,14 @@ export function Experimentar({ api, baseUrl }) {
   return (
     <section className={`${card} max-w-xl`}>
       <h2 className="font-bold mb-1">Experimentar a assistente</h2>
-      <p className="text-sm text-zinc-400 mb-3">Escreve como se fosses um cliente. Nada é enviado para o WhatsApp.</p>
+      <p className="text-sm text-zinc-400 mb-3">Escreve como se fosses um cliente. É um teste: nada é enviado para o WhatsApp nem fica na agenda.</p>
+      {history.length === 0 && (
+        <div className="flex flex-wrap gap-2 mb-3">
+          {["Quanto custa?", "Têm vaga amanhã às 15h?", "Que horários fazem?"].map((p) => (
+            <button type="button" key={p} className="hora text-sm" disabled={busy} onClick={(e) => send(e, p)}>{p}</button>
+          ))}
+        </div>
+      )}
       <ul className="space-y-2 mb-3" aria-live="polite">
         {history.map((m, i) => (
           <li key={i} className={`rounded-xl p-3 text-sm max-w-[85%] ${m.role === "user" ? "ml-auto bg-purple-500/20" : "bg-[var(--bg)]"}`}>{m.content}</li>
@@ -483,7 +501,8 @@ export function ConfirmarMarcacao({ api, baseUrl, conversation, onClose, onDone 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Confirmar marcação">
       <form onSubmit={confirm} className={`${card} w-full max-w-sm space-y-3`}>
-        <h2 className="font-bold text-lg">Confirmar marcação</h2>
+        <h2 className="font-bold text-lg">Confirmar marcação de {conversation.name || conversation.phone}</h2>
+        <p className="text-xs text-zinc-400">Ao confirmar, o cliente recebe uma mensagem no WhatsApp.</p>
         {pedido.servico && <p className="text-sm">O cliente pediu: <strong>{pedido.servico} {pedido.zona}</strong></p>}
         {semLista ? (
           <label className="text-sm text-zinc-400 block">Serviço

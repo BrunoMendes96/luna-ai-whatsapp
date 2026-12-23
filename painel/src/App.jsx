@@ -603,16 +603,18 @@ function App() {
 
   if (!session) {
     return (
-      <div className="entrada min-h-screen text-white flex items-center justify-center p-6">
+      <div className="entrada min-h-screen text-white flex items-center justify-center p-4 md:p-8">
         <ToastArea toasts={toasts} />
+        <div className="relative z-10 w-full max-w-6xl grid gap-8 lg:grid-cols-[1fr_380px] items-center">
+        <Apresentacao />
         <form
+          id="entrar"
           onSubmit={login}
           className="bg-[var(--card)] p-8 rounded-3xl w-full max-w-sm border border-zinc-800 shadow-2xl"
         >
-          <div aria-hidden="true" className="marca marca-grande">L</div>
-          <h1 className="titulo text-3xl font-black mb-2 text-center">
-            Atendimento
-          </h1>
+          <h2 className="titulo text-3xl font-black mb-2 text-center">
+            Entrar
+          </h2>
 
           <p className="text-zinc-400 text-sm mb-6 text-center">Entra com a conta da tua empresa</p>
 
@@ -635,6 +637,7 @@ function App() {
           <label className="flex items-center gap-2 mb-2 py-3 text-sm text-zinc-400">
             <input
               type="checkbox"
+              className="w-5 h-5"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
             />
@@ -660,6 +663,7 @@ function App() {
             {loginLoading ? "A entrar…" : "Entrar"}
           </button>
         </form>
+        </div>
       </div>
     );
   }
@@ -1027,6 +1031,7 @@ function Column({
                       </div>
 
                       <select
+                        aria-label={`Estado de ${conversation.name || conversation.phone}`}
                         className="w-full bg-[var(--bg)] border border-white/10 rounded-lg p-1.5 text-xs"
                         value={conversation.status || "Novo Lead"}
                         onClick={(e) => e.stopPropagation()}
@@ -1621,8 +1626,8 @@ function Appointments({ appointments, onEdit }) {
               <li key={item.id} className="bloco">
                 <strong className="tabular-nums text-base">{String(item.appointment_date).slice(11, 16) || formatSlot(item.appointment_date)}</strong>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold truncate">{item.customer_name || "Cliente"}</p>
-                  <p className="text-xs text-zinc-400 truncate">{item.service} · {item.phone}</p>
+                  <p className="font-bold break-words">{item.customer_name || "Cliente"}</p>
+                  <p className="text-xs text-zinc-400">{item.service}<span className="hidden sm:inline"> · {item.phone}</span></p>
                 </div>
                 <p className="text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>
                 <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
@@ -1637,6 +1642,38 @@ function Appointments({ appointments, onEdit }) {
         </button>
       )}
     </div>
+  );
+}
+
+// O que um visitante precisa de ver em cinco segundos: o problema resolvido e um exemplo.
+function Apresentacao() {
+  return (
+    <main className="min-w-0">
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <p className="flex items-center gap-3 font-black text-xl"><span aria-hidden="true" className="marca">L</span> Luna</p>
+        <a href="#entrar" className="lg:hidden rounded-xl border border-white/10 px-4 py-2.5 text-sm">Já tenho conta</a>
+      </div>
+      <h1 className="titulo text-4xl md:text-5xl font-black leading-tight text-balance">Tu trabalhas. A Luna responde no WhatsApp.</h1>
+      <p className="mt-4 text-base md:text-lg text-zinc-400 max-w-xl">A assistente para estúdios, salões e barbearias: responde aos clientes, anota o dia e a hora que pedem e tu confirmas com um toque.</p>
+
+      <div className="mt-6 grid gap-5 md:grid-cols-2 md:items-center">
+        <figure className="telefone">
+          <figcaption className="text-xs text-zinc-400 mb-1">Exemplo de uma conversa</figcaption>
+          <p className="fala fala-cliente">Olá! Quanto é um corte? Têm vaga amanhã às 15h?</p>
+          <p className="fala fala-luna">Olá! O corte são 14 €. Amanhã às 15h há vaga, fica anotado e já confirmo 😊</p>
+          <p className="fala fala-cliente">Perfeito, obrigado!</p>
+          <p className="fala fala-aviso">📅 Pedido novo na tua agenda: <strong>Confirmar</strong></p>
+        </figure>
+        <ul className="space-y-3 text-sm md:text-base">
+          {[["💬", "Responde a qualquer hora", "Texto, áudios e fotografias."], ["📅", "Agenda arrumada", "Vês quem vem hoje e fechas o almoço num toque."], ["✋", "Tu mandas", "Podes responder tu ou desligar a IA em cada conversa."]].map(([icone, titulo, texto]) => (
+            <li key={titulo} className="flex gap-3">
+              <span aria-hidden="true" className="text-2xl">{icone}</span>
+              <p><strong className="block">{titulo}</strong><span className="text-zinc-400">{texto}</span></p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
   );
 }
 
