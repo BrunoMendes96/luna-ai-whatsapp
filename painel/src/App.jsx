@@ -107,7 +107,10 @@ function getLeadName(conversation) {
 
 function getLastMessage(conversation) {
   if (!conversation?.history?.length) return "Sem mensagens";
-  return conversation.history[conversation.history.length - 1]?.content || "Sem mensagens";
+  const ultima = conversation.history[conversation.history.length - 1];
+  if (ultima?.type === "audio") return "🎤 Áudio";
+  if (ultima?.type === "image") return "📷 Fotografia";
+  return ultima?.content || "Sem mensagens";
 }
 
 function getLastMessageTime(conversation) {
@@ -1476,7 +1479,7 @@ function LeitorAudio({ src }) {
   if (falhou) return <p className="text-zinc-400 italic">Áudio indisponível</p>;
 
   return (
-    <div className="flex items-center gap-2 w-[220px] max-w-full">
+    <div className="flex items-center gap-2 w-[190px] max-w-full">
       <audio
         ref={audio}
         src={src}
@@ -1493,9 +1496,9 @@ function LeitorAudio({ src }) {
         type="button"
         aria-label={tocar ? "Pausar áudio" : "Ouvir áudio"}
         onClick={() => (tocar ? audio.current.pause() : audio.current.play().catch(() => setFalhou(true)))}
-        className="shrink-0 w-11 h-11 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]"
+        className="botao-audio shrink-0 w-8 h-8 rounded-full bg-purple-500 text-[rgb(var(--on-accent))]"
       >
-        <svg aria-hidden="true" className="mx-auto" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+        <svg aria-hidden="true" className="mx-auto" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
           {tocar ? <path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z" /> : <path d="M8 5v14l11-7z" />}
         </svg>
       </button>
@@ -1510,9 +1513,10 @@ function LeitorAudio({ src }) {
           audio.current.currentTime = Number(e.target.value);
           setAgora(Number(e.target.value));
         }}
-        className="flex-1 min-w-0 accent-[rgb(var(--accent))]"
+        className="barra-audio flex-1 min-w-0"
+        style={{ "--p": `${(Math.min(agora, total || 1) / (total || 1)) * 100}%` }}
       />
-      <span className="shrink-0 text-zinc-400 tabular-nums">{mmss(agora || total)}</span>
+      <span className="shrink-0 text-xs text-zinc-400 tabular-nums">{mmss(agora || total)}</span>
     </div>
   );
 }
@@ -1545,9 +1549,10 @@ function MessageBubble({ msg }) {
           </a>
         )}
 
-        {texto && <p className={`break-words ${msg.type === "audio" ? "text-xs text-zinc-300 mt-1" : ""}`}>{texto}</p>}
+        {/* A transcrição serve à IA; aqui ouve-se o áudio. */}
+        {texto && !(msg.type === "audio" && temMedia) && <p className="break-words">{texto}</p>}
 
-        <span className="block text-right text-xs text-zinc-400 mt-0.5">{formatTime(msg.created_at)}</span>
+        <span className={`block text-right text-xs text-zinc-400 ${msg.type === "audio" && temMedia ? "-mt-1.5" : "mt-0.5"}`}>{formatTime(msg.created_at)}</span>
       </div>
     </div>
   );
