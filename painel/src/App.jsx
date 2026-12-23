@@ -1687,6 +1687,7 @@ function Apresentacao() {
           ))}
         </ul>
       </div>
+      <p className="mt-5 text-base"><strong className="text-2xl">49 € por mês</strong> <span className="text-zinc-400">por empresa · 39,99 € nos primeiros 3 meses</span></p>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
         <p className="text-sm text-zinc-400">ou <a className="underline" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · 926 640 029</p>
