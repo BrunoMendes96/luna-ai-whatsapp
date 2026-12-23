@@ -47,7 +47,8 @@ button:not(:disabled):active { translate: 0 1px; }
 :root[data-claro] .cartao { background: #fff; }
 :root[data-claro] .coluna { background: color-mix(in srgb, var(--st) 12%, #fff); }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; translate: none !important; } }
+/* Duração quase zero, nunca "transition: none": o arrastar espera pelo fim da transição para largar o cartão. */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; translate: none !important; } }
 
 /* Barra do áudio: fina, com a parte já ouvida a cor. */
 input.barra-audio { -webkit-appearance: none; appearance: none; min-height: 0; height: 18px; background: transparent; }
