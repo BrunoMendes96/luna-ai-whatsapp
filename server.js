@@ -594,7 +594,7 @@ async function generateSuggestion(phone) {
     model: process.env.AI_MODEL || "gpt-4.1-mini",
     input: `${await aiPrompt(history)}
 
-Sugere a próxima mensagem que o atendente pode enviar. Responde só com a mensagem.`
+Sugere a próxima mensagem que o atendente pode enviar. Só podes falar de serviços e preços que estão na lista acima; para o resto, diz que vais confirmar. Responde só com a mensagem.`
   });
 
   const suggestion = response.output_text || "";

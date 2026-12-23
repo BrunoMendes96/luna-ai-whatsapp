@@ -1018,17 +1018,14 @@ function Column({
                           }}
                           className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-lg py-2 text-xs"
                         >
-                          Lembrar
+                          Enviar lembrete
                         </button>
 
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            generateSuggestion(conversation.phone);
-                          }}
+                          onClick={() => generateSuggestion(conversation.phone) /* o clique sobe ao cartão e abre a conversa, onde a sugestão aparece */}
                           className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-lg py-2 text-xs"
                         >
-                          Sugerir
+                          Sugerir resposta
                         </button>
                       </div>
 
@@ -1297,7 +1294,7 @@ async function handleFileUpload(event, phone) {
             onClick={() => followUp(conversation.phone)}
             className="bg-purple-500/10 border border-purple-500/20 text-purple-300 rounded-xl py-2 text-xs"
           >
-            Lembrar cliente
+            Enviar lembrete
           </button>
 
           <button
@@ -1648,7 +1645,15 @@ function Appointments({ appointments, onEdit }) {
 }
 
 // O que um visitante precisa de ver em cinco segundos: o problema resolvido e um exemplo.
+// Conversas inventadas, só para o visitante ver o seu ramo sem precisar de conta.
+const EXEMPLOS = {
+  Barbearia: ["Olá! Quanto é um corte? Têm vaga amanhã às 15h?", "Olá! O corte são 14 €. Amanhã às 15h há vaga, fica anotado e já confirmo 😊"],
+  Tatuagem: ["Boa tarde, quero uma tatuagem pequena no pulso. Sexta às 11h dá?", "Boa tarde! Sexta às 11h há vaga, fica anotado. O valor confirmo com a equipa 😊"],
+  "Estética": ["Olá, queria fazer as unhas em gel no sábado às 10h.", "Olá! Unhas em gel são 25 €. Sábado às 10h há vaga, fica anotado e já confirmo 😊"]
+};
+
 function Apresentacao() {
+  const [ramo, setRamo] = useState("Barbearia");
   return (
     <main className="min-w-0">
       <div className="flex items-center justify-between gap-3 mb-6">
@@ -1656,15 +1661,22 @@ function Apresentacao() {
         <a href="#entrar" className="lg:hidden rounded-xl border border-white/10 px-4 py-2.5 text-sm">Já tenho conta</a>
       </div>
       <h1 className="titulo text-4xl md:text-5xl font-black leading-tight text-balance">Tu trabalhas. A Luna responde no WhatsApp.</h1>
-      <p className="mt-4 text-base md:text-lg text-zinc-400 max-w-xl">A assistente para estúdios, salões e barbearias: responde aos clientes, anota o dia e a hora que pedem e tu confirmas com um toque.</p>
+      <p className="mt-4 text-base md:text-lg text-zinc-400 max-w-xl">A assistente para barbearias, estúdios de tatuagem, salões e clínicas de estética: responde aos clientes, anota o dia e a hora que pedem e tu confirmas com um toque.</p>
 
       <div className="mt-6 grid gap-5 md:grid-cols-2 md:items-center">
         <figure className="telefone">
-          <figcaption className="text-xs text-zinc-400 mb-1">Exemplo de uma conversa</figcaption>
-          <p className="fala fala-cliente">Olá! Quanto é um corte? Têm vaga amanhã às 15h?</p>
-          <p className="fala fala-luna">Olá! O corte são 14 €. Amanhã às 15h há vaga, fica anotado e já confirmo 😊</p>
-          <p className="fala fala-cliente">Perfeito, obrigado!</p>
-          <p className="fala fala-aviso">📅 Pedido novo na tua agenda: <strong>Confirmar</strong></p>
+          <figcaption className="text-xs text-zinc-400 mb-1">Toca no teu ramo e vê um exemplo</figcaption>
+          <div className="grid grid-cols-3 gap-1.5 mb-1">
+            {Object.keys(EXEMPLOS).map((nome) => (
+              <button type="button" key={nome} aria-pressed={nome === ramo} onClick={() => setRamo(nome)} className="hora text-xs">{nome}</button>
+            ))}
+          </div>
+          <div key={ramo} className="flex flex-col gap-2 min-h-[230px]" aria-live="polite">
+            <p className="fala fala-cliente">{EXEMPLOS[ramo][0]}</p>
+            <p className="fala fala-luna">{EXEMPLOS[ramo][1]}</p>
+            <p className="fala fala-cliente">Perfeito, obrigado!</p>
+            <p className="fala fala-aviso">📅 O pedido aparece na tua agenda para confirmares</p>
+          </div>
         </figure>
         <ul className="space-y-3 text-sm md:text-base">
           {[["💬", "Responde a qualquer hora", "Texto, áudios e fotografias."], ["📅", "Agenda arrumada", "Vês quem vem hoje e fechas o almoço num toque."], ["✋", "Tu mandas", "Podes responder tu ou desligar a IA em cada conversa."]].map(([icone, titulo, texto]) => (
@@ -1675,6 +1687,7 @@ function Apresentacao() {
           ))}
         </ul>
       </div>
+      <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial.</p>
     </main>
   );
 }
