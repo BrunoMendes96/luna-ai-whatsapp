@@ -1876,6 +1876,9 @@ if (formato) {
 
 }
 
+      // Em simulação nada vai para a Meta: só fica registado na conversa.
+      let type = "document", mediaId = "simulado";
+      if (process.env.SIMULATE !== "1") {
       const formData = new FormData();
 
       formData.append(
@@ -1904,10 +1907,9 @@ if (formato) {
           }
         );
 
-      const mediaId =
+      mediaId =
         uploadResponse.data.id;
 
-let type = "document";
 
 if (file.mimetype.startsWith("image/")) {
   type = "image";
@@ -1947,6 +1949,8 @@ if (finalMime.startsWith("audio/")) {
           }
         }
       );
+
+      }
 
      await saveMessage(
   phone,

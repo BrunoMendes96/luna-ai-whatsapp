@@ -5,7 +5,7 @@ const card = "entra bg-[var(--card)] border border-zinc-800 rounded-2xl p-4";
 const field = "bg-[var(--bg)] border border-white/10 rounded-xl p-2.5 text-sm w-full";
 const primary = "bg-purple-500 text-[rgb(var(--on-accent))] font-bold rounded-xl px-4 py-2.5 text-sm disabled:opacity-40";
 
-const tempo = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`);
+const tempo = (min) => (min < 60 ? `${min}\u00a0min` : `${Math.floor(min / 60)}\u00a0h${min % 60 ? ` ${min % 60}\u00a0min` : ""}`);
 const euros = (v) => Number(v).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
 const comVirgula = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(".", ","));
 const PRECO = "\\d+([.,]\\d{1,2})?";
@@ -216,7 +216,7 @@ export function Agenda({ api, baseUrl, appointments, onEdit, admin }) {
             <li key={`${l.de}-${m.id || ""}`} className={`bloco ${bloqueio ? "bloco-fechado" : ""}`}>
               <strong className="tabular-nums text-base">{m.appointment_date?.slice(-5) || l.de}</strong>
               <div className="flex-1 min-w-0">
-                <p className="font-bold truncate">{bloqueio ? "Não atendo" : m.customer_name}</p>
+                <p className="font-bold break-words">{bloqueio ? "Não atendo" : m.customer_name}</p>
                 <p className="text-xs text-zinc-400">{bloqueio ? "Fechado por ti" : m.service}{m.duration ? ` · ${tempo(m.duration)}` : ""}{equipa.length > 0 && !m.professional ? (bloqueio ? " · toda a equipa" : " · sem profissional") : ""}</p>
                 {/^\d{9,}$/.test(m.phone) && <a className="text-xs underline inline-block py-1" href={`tel:+${m.phone.length === 9 ? "351" : ""}${m.phone}`}>{m.phone}</a>}
               </div>

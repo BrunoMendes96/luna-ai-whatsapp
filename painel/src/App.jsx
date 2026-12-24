@@ -1634,8 +1634,10 @@ function Appointments({ appointments, onEdit }) {
                   <p className="font-bold break-words">{item.customer_name || "Cliente"}</p>
                   <p className="text-xs text-zinc-400">{item.professional ? `${item.professional} · ` : ""}{item.service}{/^\d{9,}$/.test(item.phone) && <> · <a className="underline inline-block py-1" href={`tel:+${item.phone.length === 9 ? "351" : ""}${item.phone}`}>{item.phone}</a></>}</p>
                 </div>
-                {Number(item.price) > 0 && <p className="ml-auto text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>}
-                <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
+                <div className="ml-auto flex items-center gap-3">
+                  {Number(item.price) > 0 && <p className="text-sm text-green-400 font-bold whitespace-nowrap">{formatMoney(item.price)}</p>}
+                  <button type="button" className="shrink-0 rounded-lg border border-white/10 px-3 py-2 text-xs" aria-label={`Editar a marcação de ${item.customer_name || "cliente"}`} onClick={() => onEdit(item)}>Editar</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -1674,7 +1676,7 @@ function Apresentacao() {
       <p className="mt-2 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">O teu número:</strong> o número que ligares à Luna deixa de funcionar na aplicação WhatsApp do telemóvel e as conversas passam a aparecer no painel. Podes usar um número novo só para a Luna.</p>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
-        <p className="text-sm text-zinc-400">ou <a className="underline" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · <a className="underline" href="tel:+351926640029">926 640 029</a></p>
+        <p className="text-sm text-zinc-400">ou <a className="underline inline-block py-1" href="mailto:bruno.coop32@icloud.com?subject=Quero%20a%20Luna">bruno.coop32@icloud.com</a> · <a className="underline inline-block py-1" href="tel:+351926640029">926 640 029</a></p>
       </div>
       <div className="mt-6 grid gap-5 md:grid-cols-2 md:items-center">
         <figure className="telefone">
@@ -1700,7 +1702,7 @@ function Apresentacao() {
           ))}
         </ul>
       </div>
-      <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial. <a className="underline" href="/privacidade">Privacidade e termos</a></p>
+      <p className="mt-5 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">Os teus dados:</strong> cada empresa só vê os seus próprios clientes e as palavras-passe são guardadas cifradas. Para responder, as mensagens passam pelo WhatsApp e por um serviço de inteligência artificial. <a className="underline inline-block py-1" href="/privacidade">Privacidade e termos</a></p>
     </main>
   );
 }
