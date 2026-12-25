@@ -392,8 +392,9 @@ function MudarSenha({ api, baseUrl }) {
   }
 
   return (
-    <form onSubmit={guardar} className={`${card} mt-4 max-w-md space-y-3`}>
-      <h2 className="font-bold">Mudar a minha palavra-passe</h2>
+    <details className="mt-4 max-w-md">
+    <summary className="cursor-pointer text-sm text-zinc-400 underline py-2">Mudar palavra-passe</summary>
+    <form onSubmit={guardar} className={`${card} mt-2 space-y-3`}>
       <label className="text-sm text-zinc-400 block">Palavra-passe atual
         <input type="password" autoComplete="current-password" className={field} value={atual} onChange={(e) => setAtual(e.target.value)} required />
       </label>
@@ -403,6 +404,7 @@ function MudarSenha({ api, baseUrl }) {
       <button className={primary}>Mudar palavra-passe</button>
       <p role="status" className="text-sm">{aviso}</p>
     </form>
+    </details>
   );
 }
 

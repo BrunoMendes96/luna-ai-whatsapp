@@ -1672,7 +1672,7 @@ function Apresentacao() {
       <p className="mt-4 text-base md:text-lg text-zinc-400 max-w-xl">A assistente para barbearias, estúdios de tatuagem, salões e clínicas de estética: responde aos clientes, anota o dia e a hora que pedem e tu confirmas com um toque.</p>
 
       <p className="mt-5 text-base"><strong className="text-2xl">49 € por mês</strong> <span className="text-zinc-400">por empresa · 39,99 € nos primeiros 3 meses</span></p>
-      <p className="mt-1 text-sm font-bold">7 dias grátis · instalação incluída · sem fidelização, cancelas quando quiseres</p>
+      <p className="mt-1 text-sm font-bold">3 dias grátis · instalação incluída · sem fidelização, cancelas quando quiseres</p>
       <p className="mt-2 text-sm text-zinc-400 max-w-2xl"><strong className="text-white">O teu número:</strong> o número que ligares à Luna deixa de funcionar na aplicação WhatsApp do telemóvel e as conversas passam a aparecer no painel. Podes usar um número novo só para a Luna.</p>
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <a className="pedir" target="_blank" rel="noopener noreferrer" href="https://wa.me/351926640029?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20a%20Luna.">Quero a Luna: falar no WhatsApp</a>
